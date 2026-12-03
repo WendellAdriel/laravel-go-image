@@ -362,12 +362,9 @@ func (e *encoder) writeDHT(nComponent int) {
 	}
 }
 
-// writeBlock writes a block of pixel data using the given quantization table,
-// returning the post-quantized DC value of the DCT-transformed block. b is in
-// natural (not zig-zag) order.
 // reciprocalShift is the fixed-point precision of the quantizer's
-// reciprocals. Inputs below 2^40 / 2040, far above what fdct produces,
-// divide exactly.
+// reciprocals. Every input up to 2^21 in magnitude, more than fdct
+// produces, divides exactly, as TestQuantizeMatchesDivision checks.
 const reciprocalShift = 40
 
 // setReciprocals fills e.reciprocals from e.quant.
@@ -391,6 +388,9 @@ func quantize(a int32, half int64, reciprocal uint64) int32 {
 	return int32((int64((uint64(magnitude+half)*reciprocal)>>reciprocalShift) ^ sign) - sign)
 }
 
+// writeBlock writes a block of pixel data using the given quantization table,
+// returning the post-quantized DC value of the DCT-transformed block. b is in
+// natural (not zig-zag) order.
 func (e *encoder) writeBlock(b *block, q quantIndex, prevDC int32) int32 {
 	fdct(b)
 	quant, reciprocals := &e.quant[q], &e.reciprocals[q]

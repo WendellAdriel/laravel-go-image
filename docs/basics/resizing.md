@@ -15,7 +15,7 @@ Resizing methods change the image in place and return it, so you may chain them 
 
 `Resize`, `Scale`, `Cover`, and `Contain` have `Down` variants that never make the image larger than it is. Use the `Down` variants for user uploads, where upscaling only adds blur and bytes.
 
-The manager decodes a JPEG's pixels only when a method needs them. When the first method to run on a freshly read JPEG is one of these four, or a `Down` variant, it decodes the photo at 1/2, 1/4, or 1/8 of its size whenever the result is that much smaller, and `Cover` decodes only the area it keeps. A thumbnail of a large photo then costs a fraction of a full decode. Its pixels may differ by a few color levels from those of a resized full-size decode.
+The manager decodes a JPEG's pixels only when a method needs them. When the first method to run on a freshly read JPEG is one of these four, or a `Down` variant, it decodes the photo at 1/2, 1/4, or 1/8 of its size whenever the result is that much smaller, and `Cover` with an alignment decodes only the area it keeps from a photo stored upright. A thumbnail of a large photo then costs a fraction of a full decode. Its colors may differ slightly from those of a resized full-size decode: usually by 10 or fewer of 255 levels, and up to about 20 near the edges of very small results.
 
 ## Resizing
 
