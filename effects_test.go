@@ -80,6 +80,27 @@ func TestOrientAppliesTheExifOrientationOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertQuadrants(t, auto.Orient())
+
+	// A second orientation applies on top of the first, whether the
+	// pixels are rendered yet or not.
+	rendered, err := image.New().Open("testdata/oriented.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = rendered.Frames()
+	pending, err := image.New().Open("testdata/oriented.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, img := range []*image.Image{pending, rendered} {
+		img.Exif()["IFD0.Orientation"] = 3
+		img.Orient()
+	}
+	for _, point := range [][2]int{{2, 2}, {61, 2}, {2, 45}, {61, 45}} {
+		if got, want := pending.ColorAt(point[0], point[1]), rendered.ColorAt(point[0], point[1]); got != want {
+			t.Fatalf("pixel %v = %v with a pending orientation, want %v", point, got, want)
+		}
+	}
 }
 
 func TestColorFilters(t *testing.T) {

@@ -83,12 +83,12 @@ func (img *Image) Exif() map[string]any {
 // ColorAt returns the color of the first frame's pixel at x and y, or
 // transparent outside the image.
 func (img *Image) ColorAt(x, y int) Color {
-	return Color(img.frames()[0].Image.NRGBAAt(x, y))
+	return Color(img.readFrames()[0].Image.NRGBAAt(x, y))
 }
 
 // Frames returns the image's frames. Changing their pixels changes the image.
 func (img *Image) Frames() []Frame {
-	return img.frames()
+	return img.readFrames()
 }
 
 // IsAnimated reports whether the image has more than one frame.
@@ -105,12 +105,38 @@ func (img *Image) frameCount() int {
 	return len(img.rendered)
 }
 
-// frames returns the image's frames, rendering a pending JPEG at its full
-// size first.
+// frames returns the image's frames for a modifier to change, rendering a
+// pending JPEG at its full size first.
 func (img *Image) frames() []Frame {
 	img.render(1)
 
 	return img.rendered
+}
+
+// readFrames returns the image's frames without changing the image, so
+// several goroutines may read one image. A pending JPEG renders once, and
+// the next modifier keeps those pixels.
+func (img *Image) readFrames() []Frame {
+	if img.pending != nil {
+		return []Frame{{Image: img.pending.full()}}
+	}
+
+	return img.rendered
+}
+
+// unrendered returns the pending JPEG, or nil once its pixels exist. Pixels
+// a read rendered become the image's frames here, so modifiers keep any
+// change made to them through [Image.Frames].
+func (img *Image) unrendered() *pendingJPEG {
+	if img.pending == nil {
+		return nil
+	}
+	if full := img.pending.rendered.Load(); full != nil {
+		img.rendered = []Frame{{Image: full}}
+		img.pending = nil
+	}
+
+	return img.pending
 }
 
 // renderFor renders a pending JPEG at the smallest scale at which the area
@@ -123,7 +149,7 @@ func (img *Image) renderFor(area, need stdimage.Point) {
 // size area, in full size pixels, still holds at least need pixels, or 1
 // for an image that isn't a pending JPEG.
 func (img *Image) scaleFor(area, need stdimage.Point) int {
-	if img.pending == nil {
+	if img.unrendered() == nil {
 		return 1
 	}
 	scale := 8
@@ -136,7 +162,7 @@ func (img *Image) scaleFor(area, need stdimage.Point) int {
 
 // render turns a pending JPEG into pixels at 1/scale of its size.
 func (img *Image) render(scale int) {
-	if img.pending == nil {
+	if img.unrendered() == nil {
 		return
 	}
 	img.rendered = []Frame{{Image: img.pending.render(scale)}}
@@ -179,15 +205,23 @@ func (img *Image) Bounds() stdimage.Rectangle {
 
 // At returns the color of the first frame's pixel at x and y.
 func (img *Image) At(x, y int) color.Color {
-	return img.frames()[0].Image.NRGBAAt(x, y)
+	return img.readFrames()[0].Image.NRGBAAt(x, y)
 }
 
 // Clone returns a copy of the image that changes independently of it, with
 // its frames, Exif tags, background, and error.
 func (img *Image) Clone() *Image {
 	clone := *img
-	clone.rendered = make([]Frame, len(img.rendered))
-	for i, frame := range img.rendered {
+	frames := img.rendered
+	if p := img.pending; p != nil {
+		if full := p.rendered.Load(); full != nil {
+			frames, clone.pending = []Frame{{Image: full}}, nil
+		} else {
+			clone.pending = &pendingJPEG{coefficients: p.coefficients, orientation: p.orientation}
+		}
+	}
+	clone.rendered = make([]Frame, len(frames))
+	for i, frame := range frames {
 		clone.rendered[i] = Frame{Image: raster.Clone(frame.Image), Delay: frame.Delay}
 	}
 	clone.exif = maps.Clone(img.exif)

@@ -113,9 +113,9 @@ func (img *Image) cover(width, height int, position Position, down bool) *Image 
 			(area.Max.X+scale/2)/scale, (area.Max.Y+scale/2)/scale,
 		).Intersect(bounds)
 	}
-	if img.pending != nil && img.pending.orientation <= 1 {
+	if p := img.unrendered(); p != nil && p.orientation <= 1 {
 		// Render only the area the cover keeps.
-		img.rendered = []Frame{{Image: img.pending.coefficients.Render(scale, area)}}
+		img.rendered = []Frame{{Image: p.coefficients.Render(scale, area)}}
 		img.pending = nil
 		area = img.rendered[0].Image.Rect
 	}

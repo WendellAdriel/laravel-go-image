@@ -13,6 +13,8 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/image/bmp"
@@ -255,10 +257,21 @@ func checkSize(width, height, frames int) error {
 }
 
 // pendingJPEG is a decoded JPEG whose pixels aren't rendered yet, and the
-// Exif orientation to turn them by once they are.
+// Exif orientation to turn them by once they are. Reads render it at full
+// size once, into rendered.
 type pendingJPEG struct {
 	coefficients *jpeg.Coefficients
 	orientation  int
+	once         sync.Once
+	rendered     atomic.Pointer[stdimage.NRGBA]
+}
+
+// full returns the pixels at full size, oriented, rendering them on the
+// first call.
+func (p *pendingJPEG) full() *stdimage.NRGBA {
+	p.once.Do(func() { p.rendered.Store(p.render(1)) })
+
+	return p.rendered.Load()
 }
 
 // size returns the image's size once rendered at 1/scale and oriented.
@@ -269,12 +282,6 @@ func (p *pendingJPEG) size(scale int) stdimage.Point {
 	}
 
 	return size
-}
-
-// orient records an Exif orientation to apply after rendering. Orienting
-// happens once, while decoding, so it never combines two orientations.
-func (p *pendingJPEG) orient(orientation int) {
-	p.orientation = orientation
 }
 
 // render returns the pixels at 1/scale of the image's size, oriented.

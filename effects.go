@@ -66,8 +66,10 @@ func (img *Image) Orient() *Image {
 		return img
 	}
 	img.exif["IFD0.Orientation"] = 1
-	if img.pending != nil {
-		img.pending.orient(orientation)
+	if p := img.unrendered(); p != nil && p.orientation <= 1 {
+		// Turn the pixels once they render. A JPEG that already has an
+		// orientation to apply renders first, so both apply.
+		p.orientation = orientation
 
 		return img
 	}

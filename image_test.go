@@ -2,6 +2,7 @@ package image_test
 
 import (
 	"strings"
+	"sync"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -149,5 +150,41 @@ func TestCloneChangesIndependently(t *testing.T) {
 	}
 	if len(clone.Frames()) != 3 || clone.ColorAt(5, 5) != cyan {
 		t.Errorf("clone has %d frames and %v, want 3 inverted frames", len(clone.Frames()), clone.ColorAt(5, 5))
+	}
+
+	// A JPEG whose pixels aren't rendered yet clones without them.
+	stored, err := image.New(func(cfg *image.Config) { cfg.AutoOrientation = false }).Open("testdata/oriented.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := stored.Size()
+	if turned := stored.Clone().Orient(); turned.Size() == before {
+		t.Fatalf("oriented clone kept the size %v", before)
+	}
+	if got := stored.Size(); got != before {
+		t.Errorf("original size = %v after orienting the clone, want %v", got, before)
+	}
+}
+
+// TestReadingAnImageFromSeveralGoroutines reads a JPEG whose pixels aren't
+// rendered yet from several goroutines at once, which go test -race checks,
+// and modifies it afterwards.
+func TestReadingAnImageFromSeveralGoroutines(t *testing.T) {
+	img := open(t, "quadrants.jpg")
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			_ = img.ColorAt(2, 2)
+			_ = img.Clone()
+			if _, err := img.Encode(image.PNG); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+
+	img.Frames()[0].Image.Pix[0] = 7
+	if got := img.Clone().Invert().ColorAt(0, 0).R; got != 248 {
+		t.Errorf("red after a change through Frames and Invert = %d, want 248", got)
 	}
 }
