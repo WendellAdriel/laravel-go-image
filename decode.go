@@ -50,7 +50,7 @@ func (m *Manager) Open(path string) (*Image, error) {
 func (m *Manager) Decode(data []byte) (*Image, error) {
 	format, ok := detect(data)
 	if !ok {
-		return nil, ErrDecoder
+		return nil, fmt.Errorf("%w: its first bytes match no image format: send a JPEG, PNG, GIF, WebP, BMP, or TIFF file", ErrDecoder)
 	}
 
 	frames, loops, err := decodeFrames(format, data, m.config.DecodeAnimation)
@@ -82,7 +82,7 @@ func (m *Manager) Read(r io.Reader) (*Image, error) {
 // Upload reads an uploaded image from a request.
 func (m *Manager) Upload(upload *web.Upload) (*Image, error) {
 	if upload == nil {
-		return nil, fmt.Errorf("%w: no file was uploaded", ErrDecoder)
+		return nil, errors.New("image: no file was uploaded: require the form field with a validation rule before reading it")
 	}
 	file, err := upload.Open()
 	if err != nil {
@@ -106,7 +106,7 @@ func (m *Manager) Load(ctx context.Context, disk *storage.Disk, path string) (*I
 
 // Base64 reads an image from its Base64 encoding.
 func (m *Manager) Base64(encoded string) (*Image, error) {
-	data, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
+	data, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(strings.TrimSpace(encoded), "="))
 	if err != nil {
 		return nil, fmt.Errorf("%w: the text isn't Base64: %w", ErrDecoder, err)
 	}
@@ -127,7 +127,7 @@ func (m *Manager) DataURI(uri string) (*Image, error) {
 	}
 	data, err := url.PathUnescape(payload)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrDecoder, err)
+		return nil, fmt.Errorf("%w: the data URI's percent-encoding is invalid: %w", ErrDecoder, err)
 	}
 
 	return m.Decode([]byte(data))
@@ -153,11 +153,34 @@ func (m *Manager) newImage(frames []Frame) *Image {
 	return &Image{frames: frames, background: m.background(), exif: map[string]any{}}
 }
 
+// maxPixels caps the pixels an image may hold across its frames, so a small
+// file that declares a huge size can't exhaust memory.
+const maxPixels = 1 << 26
+
+// decodeConfigs read each format's size without decoding its pixels.
+var decodeConfigs = map[Format]func(io.Reader) (stdimage.Config, error){
+	JPEG: jpeg.DecodeConfig,
+	PNG:  png.DecodeConfig,
+	GIF:  gif.DecodeConfig,
+	BMP:  bmp.DecodeConfig,
+	TIFF: tiff.DecodeConfig,
+	WEBP: webp.DecodeConfig,
+}
+
 func decodeFrames(format Format, data []byte, animation bool) ([]Frame, int, error) {
-	var (
-		decoded stdimage.Image
-		err     error
-	)
+	decodeConfig, ok := decodeConfigs[format]
+	if !ok {
+		return nil, 0, fmt.Errorf("%w: decoding %s needs a C library: convert it to JPEG, PNG, or WebP first", ErrNotSupported, format)
+	}
+	cfg, err := decodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, 0, fmt.Errorf("%w: %s: %w", ErrDecoder, format, err)
+	}
+	if err := checkSize(cfg.Width, cfg.Height, 1); err != nil {
+		return nil, 0, err
+	}
+
+	var decoded stdimage.Image
 	switch format {
 	case GIF:
 		return decodeGIF(data, animation)
@@ -171,8 +194,6 @@ func decodeFrames(format Format, data []byte, animation bool) ([]Frame, int, err
 		decoded, err = tiff.Decode(bytes.NewReader(data))
 	case WEBP:
 		decoded, err = webp.Decode(bytes.NewReader(data))
-	default:
-		return nil, 0, fmt.Errorf("%w: decoding %s needs a C library", ErrNotSupported, format)
 	}
 	if err != nil {
 		return nil, 0, fmt.Errorf("%w: %s: %w", ErrDecoder, format, err)
@@ -192,10 +213,15 @@ func decodeGIF(data []byte, animation bool) ([]Frame, int, error) {
 		return nil, 0, fmt.Errorf("%w: gif: %w", ErrDecoder, errors.New("no frames"))
 	}
 
-	canvas := stdimage.NewNRGBA(stdimage.Rect(0, 0, decoded.Config.Width, decoded.Config.Height))
-	if canvas.Rect.Empty() {
-		canvas = stdimage.NewNRGBA(decoded.Image[0].Rect)
+	count := len(decoded.Image)
+	if !animation {
+		count = 1
 	}
+	if err := checkSize(decoded.Config.Width, decoded.Config.Height, count); err != nil {
+		return nil, 0, err
+	}
+
+	canvas := stdimage.NewNRGBA(stdimage.Rect(0, 0, decoded.Config.Width, decoded.Config.Height))
 	frames := make([]Frame, 0, len(decoded.Image))
 	for i, paletted := range decoded.Image {
 		var previous *stdimage.NRGBA
@@ -219,6 +245,14 @@ func decodeGIF(data []byte, animation bool) ([]Frame, int, error) {
 	}
 
 	return frames, decoded.LoopCount, nil
+}
+
+func checkSize(width, height, frames int) error {
+	if width > 0 && height > 0 && int64(width)*int64(height)*int64(frames) > maxPixels {
+		return fmt.Errorf("%w: %dx%d with %d frame(s) is more than %d pixels: send a smaller image", ErrDecoder, width, height, frames, maxPixels)
+	}
+
+	return nil
 }
 
 func disposalOf(decoded *gif.GIF, i int) byte {
