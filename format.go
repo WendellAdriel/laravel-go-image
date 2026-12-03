@@ -2,9 +2,10 @@ package image
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
+	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -27,27 +28,39 @@ const (
 
 var (
 	// ErrDecoder is the error for data that isn't an image this package can
-	// decode.
-	ErrDecoder = errors.New("image: the data isn't a decodable image")
+	// decode. Handlers that pass it to web.Fail answer 422.
+	ErrDecoder error = &statusError{"image: the data isn't a decodable image", http.StatusUnprocessableEntity}
 	// ErrNotSupported is the error for a format this package can't decode or
-	// encode, such as AVIF.
-	ErrNotSupported = errors.New("image: the format isn't supported")
+	// encode, such as AVIF. Handlers that pass it to web.Fail answer 415.
+	ErrNotSupported error = &statusError{"image: the format isn't supported", http.StatusUnsupportedMediaType}
 )
 
+// statusError is an error a client caused, with the HTTP status that
+// Laravel answers it with.
+type statusError struct {
+	message string
+	status  int
+}
+
+func (e *statusError) Error() string   { return e.message }
+func (e *statusError) StatusCode() int { return e.status }
+
 // formats lists each format's media type and file extensions, the first
-// extension being the one it saves with.
+// extension being the one it saves with, and the other media types clients
+// send for it.
 var formats = map[Format]struct {
 	mediaType  string
 	extensions []string
+	aliases    []string
 }{
-	JPEG: {"image/jpeg", []string{"jpg", "jpeg", "jpe", "jfif"}},
-	PNG:  {"image/png", []string{"png"}},
-	GIF:  {"image/gif", []string{"gif"}},
-	WEBP: {"image/webp", []string{"webp"}},
-	BMP:  {"image/bmp", []string{"bmp"}},
-	TIFF: {"image/tiff", []string{"tiff", "tif"}},
-	AVIF: {"image/avif", []string{"avif"}},
-	HEIC: {"image/heic", []string{"heic", "heif"}},
+	JPEG: {"image/jpeg", []string{"jpg", "jpeg", "jpe", "jfif"}, []string{"image/jpg", "image/pjpeg", "image/x-jpeg"}},
+	PNG:  {"image/png", []string{"png"}, []string{"image/x-png", "image/apng"}},
+	GIF:  {"image/gif", []string{"gif"}, nil},
+	WEBP: {"image/webp", []string{"webp"}, []string{"image/x-webp"}},
+	BMP:  {"image/bmp", []string{"bmp"}, []string{"image/x-bmp", "image/x-ms-bmp", "image/ms-bmp", "image/x-windows-bmp"}},
+	TIFF: {"image/tiff", []string{"tiff", "tif"}, nil},
+	AVIF: {"image/avif", []string{"avif"}, []string{"image/x-avif"}},
+	HEIC: {"image/heic", []string{"heic", "heif"}, []string{"image/heif", "image/x-heic", "image/x-heif"}},
 }
 
 // FormatOf returns the format named by a format, file extension, media type,
@@ -63,13 +76,8 @@ func FormatOf(name string) (Format, error) {
 		extension = lower
 	}
 	for format, known := range formats {
-		if lower == known.mediaType || lower == "image/x-ms-bmp" && format == BMP {
+		if lower == known.mediaType || slices.Contains(known.aliases, lower) || slices.Contains(known.extensions, extension) {
 			return format, nil
-		}
-		for _, candidate := range known.extensions {
-			if extension == candidate {
-				return format, nil
-			}
 		}
 	}
 
