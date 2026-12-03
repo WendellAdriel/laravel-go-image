@@ -36,6 +36,8 @@ Read an image, change it with chainable modifiers, and answer the request with i
 
 ```go
 import (
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	image "github.com/WendellAdriel/laravel-go-image"
@@ -45,8 +47,12 @@ type UpdateAvatar struct {
 	Avatar *web.Upload `json:"avatar"`
 }
 
+func (f *UpdateAvatar) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Avatar, rule.Required, rule.Image))
+}
+
 func Show(r *web.Request) *web.Response {
-	form, err := r.Bind[UpdateAvatar]()
+	form, err := r.Validate[UpdateAvatar]()
 	if err != nil {
 		return web.Fail(err)
 	}
