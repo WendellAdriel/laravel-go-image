@@ -104,7 +104,13 @@ func TestParseColor(t *testing.T) {
 		}
 	}
 
-	for _, input := range []string{"", "ff", "#ggg", "rgb(256, 0, 0)", "rgb(1, 2)", "hsl(10, 200%, 50%)", "notacolor"} {
+	invalid := []string{
+		"", "ff", "#ggg", "notacolor",
+		"rgb(256, 0, 0)", "rgb(1, 2)", "rgb(127.6, 0, 0)", "rgbfoo(1, 2, 3)",
+		"rgb(1,,2,,3)", "rgb(10, 20, 30,)", "rgb(1 2, 3)", "rgb(10 20 30 /)",
+		"rgb(nan, 0, 0)", "rgba(1, 2, 3, nan)", "hsl(nan, 50%, 50%)", "hsl(10, 200%, 50%)",
+	}
+	for _, input := range invalid {
 		if _, err := image.ParseColor(input); err == nil {
 			t.Errorf("ParseColor(%q) succeeded, want an error", input)
 		}

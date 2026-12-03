@@ -24,20 +24,19 @@ func ParseColor(value string) (Color, error) {
 		c   Color
 		err error
 	)
+	name, _, isFunction := strings.Cut(input, "(")
 	switch {
 	case input == "transparent":
 		return Color{}, nil
-	case strings.HasPrefix(input, "rgb"), strings.HasPrefix(input, "srgb"):
-		c, err = parseRGB(input)
-	case strings.HasPrefix(input, "hsl"):
-		c, err = parseHSL(input)
+	case isFunction:
+		c, err = parseFunction(strings.TrimSpace(name), input)
 	case namedColors[input] != "":
 		c, err = parseHex(namedColors[input])
 	default:
 		c, err = parseHex(input)
 	}
 	if err != nil {
-		return Color{}, fmt.Errorf("image: %q isn't a color: use hex, rgb(), hsl(), or a color name", value)
+		return Color{}, fmt.Errorf("image: %q isn't a color: %w: use hex, rgb(), hsl(), or a color name", value, err)
 	}
 
 	return c, nil
@@ -71,6 +70,17 @@ func parseHex(input string) (Color, error) {
 	}
 
 	return Color{R: bytes[0], G: bytes[1], B: bytes[2], A: bytes[3]}, nil
+}
+
+func parseFunction(name, input string) (Color, error) {
+	switch name {
+	case "rgb", "rgba", "srgb", "srgba":
+		return parseRGB(input)
+	case "hsl", "hsla":
+		return parseHSL(input)
+	default:
+		return Color{}, fmt.Errorf("%s() isn't a color function", name)
+	}
 }
 
 func parseRGB(input string) (Color, error) {
@@ -116,20 +126,35 @@ func parseHSL(input string) (Color, error) {
 }
 
 // functionArguments splits the three channels and the optional alpha of a
-// color function such as rgb(10, 20, 30) or hsl(120 50% 50% / 0.5).
+// color function written with commas, rgb(10, 20, 30, 0.5), or spaces,
+// rgb(10 20 30 / 0.5).
 func functionArguments(input string) ([]string, uint8, error) {
 	open, close := strings.IndexByte(input, '('), strings.LastIndexByte(input, ')')
-	if open < 0 || close != len(input)-1 {
-		return nil, 0, fmt.Errorf("color functions wrap their values in parentheses")
+	if close != len(input)-1 {
+		return nil, 0, fmt.Errorf("color functions end with a parenthesis")
 	}
 
-	values := strings.FieldsFunc(strings.ReplaceAll(input[open+1:close], "/", " "), func(r rune) bool {
-		return r == ',' || r == ' '
-	})
-	switch len(values) {
-	case 3:
+	channels, slashed, hasSlash := strings.Cut(input[open+1:close], "/")
+	var values []string
+	if strings.Contains(channels, ",") {
+		values = strings.Split(channels, ",")
+	} else {
+		values = strings.Fields(channels)
+	}
+	if hasSlash {
+		values = append(values, slashed)
+	}
+	for i, value := range values {
+		values[i] = strings.TrimSpace(value)
+		if values[i] == "" {
+			return nil, 0, fmt.Errorf("color functions have no empty values")
+		}
+	}
+
+	switch {
+	case len(values) == 3 && !hasSlash:
 		return values, 255, nil
-	case 4:
+	case len(values) == 4:
 		alpha, err := alphaChannel(values[3])
 
 		return values[:3], alpha, err
@@ -145,7 +170,7 @@ func rgbChannel(value string) (uint8, error) {
 		return uint8(math.Round(n / 100 * 255)), err
 	}
 
-	n, err := number(value, 0, 255)
+	n, err := strconv.ParseUint(value, 10, 8)
 
 	return uint8(n), err
 }
@@ -167,7 +192,7 @@ func number(value string, low, high float64) (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if n < low || n > high {
+	if math.IsNaN(n) || n < low || n > high {
 		return 0, fmt.Errorf("%v is outside %v to %v", n, low, high)
 	}
 
