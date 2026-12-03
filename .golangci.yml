@@ -14,8 +14,10 @@ linters:
     - gosec
   exclusions:
     paths:
-      # A fork of the standard library's image/jpeg, kept close to upstream.
+      # Forks of the standard library's image/jpeg and image/png, kept close
+      # to upstream.
       - internal/jpeg
+      - internal/png
 
 formatters:
   enable:

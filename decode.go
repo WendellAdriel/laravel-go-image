@@ -25,6 +25,7 @@ import (
 	"github.com/WendellAdriel/laravel-go-image/internal/codec"
 	"github.com/WendellAdriel/laravel-go-image/internal/exif"
 	"github.com/WendellAdriel/laravel-go-image/internal/jpeg"
+	fastpng "github.com/WendellAdriel/laravel-go-image/internal/png"
 	"github.com/WendellAdriel/laravel-go-image/internal/raster"
 )
 
@@ -197,7 +198,7 @@ func decodeFrames(format Format, data []byte, animation bool) ([]Frame, *pending
 			return nil, &pendingJPEG{coefficients: coefficients}, 0, nil
 		}
 	case PNG:
-		decoded, err = png.Decode(bytes.NewReader(data))
+		decoded, err = fastpng.DecodeBytes(data)
 	case BMP:
 		decoded, err = bmp.Decode(bytes.NewReader(data))
 	case TIFF:
@@ -207,6 +208,11 @@ func decodeFrames(format Format, data []byte, animation bool) ([]Frame, *pending
 	}
 	if err != nil {
 		return nil, nil, 0, fmt.Errorf("%w: %s: %w", ErrDecoder, format, err)
+	}
+
+	if frame, ok := decoded.(*stdimage.NRGBA); ok && frame.Rect.Min == (stdimage.Point{}) {
+		// A freshly decoded NRGBA frame belongs to no one else.
+		return []Frame{{Image: frame}}, nil, 0, nil
 	}
 
 	return []Frame{{Image: raster.ToNRGBA(decoded)}}, nil, 0, nil
