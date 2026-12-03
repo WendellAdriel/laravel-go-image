@@ -155,11 +155,9 @@ func (img *Image) contain(width, height int, position Position, down bool) *Imag
 	if down {
 		inner = geometry.Capped(inner, img.Size())
 	}
+	// The placement comes from the full size, so rendering smaller
+	// doesn't move or resize the image on the canvas.
 	img.renderFor(img.Size(), inner)
-	inner = geometry.Contained(img.Size(), canvas)
-	if down {
-		inner = geometry.Capped(inner, img.Size())
-	}
 	area := stdimage.Rectangle{Min: originOf(position, canvas, inner)}
 	area.Max = area.Min.Add(inner)
 

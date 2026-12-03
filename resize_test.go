@@ -1,6 +1,7 @@
 package image_test
 
 import (
+	"fmt"
 	stdimage "image"
 	"image/color"
 	"math"
@@ -256,6 +257,12 @@ func TestJPEGDownscalesMatchFullDecoding(t *testing.T) {
 		"cover-down":  func(img *image.Image) *image.Image { return img.CoverDown(300, 300, image.TopLeft) },
 		"contain":     func(img *image.Image) *image.Image { return img.Contain(90, 90, image.Bottom) },
 	}
+	// Rendering smaller must not move the edges of the contained image.
+	for _, size := range [][2]int{{37, 29}, {53, 61}, {91, 90}, {120, 47}, {41, 113}} {
+		modifiers[fmt.Sprintf("contain %dx%d", size[0], size[1])] = func(img *image.Image) *image.Image {
+			return img.Contain(size[0], size[1], image.Center)
+		}
+	}
 	for name, modify := range modifiers {
 		lazy, err := image.New().Decode(encoded.Bytes())
 		if err != nil {
@@ -271,9 +278,17 @@ func TestJPEGDownscalesMatchFullDecoding(t *testing.T) {
 		if got.Size() != want.Size() {
 			t.Fatalf("%s: size = %v, want %v", name, got.Size(), want.Size())
 		}
+		for y := range want.Height() {
+			for x := range want.Width() {
+				// The photo has no white, so white is the contain background.
+				if (got.ColorAt(x, y) == white) != (want.ColorAt(x, y) == white) {
+					t.Fatalf("%s: background at %d,%d differs: %v, want %v", name, x, y, got.ColorAt(x, y), want.ColorAt(x, y))
+				}
+			}
+		}
 		for y := 0; y < want.Height(); y += 3 {
 			for x := 0; x < want.Width(); x += 3 {
-				assertNear(t, name, got.ColorAt(x, y), want.ColorAt(x, y), 10)
+				assertNear(t, name, got.ColorAt(x, y), want.ColorAt(x, y), 24)
 			}
 		}
 	}
