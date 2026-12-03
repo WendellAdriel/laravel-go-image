@@ -26,9 +26,10 @@ func Map(frame *image.NRGBA, change func(c color.NRGBA) color.NRGBA) *image.NRGB
 	return frame
 }
 
-// Convolve applies a 3x3 kernel to frame, repeating its edge pixels and
-// weighting colors by alpha so transparent pixels don't darken their
-// neighbors.
+// Convolve applies a 3x3 kernel whose weights add up to 1 to frame,
+// repeating its edge pixels and weighting colors by alpha so transparent
+// pixels don't darken their neighbors. Each pixel keeps its own alpha, as
+// GD does.
 func Convolve(frame *image.NRGBA, kernel [3][3]float64) *image.NRGBA {
 	width, height := frame.Rect.Dx(), frame.Rect.Dy()
 	target := image.NewNRGBA(frame.Rect)
@@ -48,15 +49,83 @@ func Convolve(frame *image.NRGBA, kernel [3][3]float64) *image.NRGBA {
 					a += weight * float64(c.A)
 				}
 			}
-			if a <= 0 {
+			alpha := frame.NRGBAAt(x, y).A
+			if a <= 0 || alpha == 0 {
 				continue
 			}
 			cover := a / 255
-			target.SetNRGBA(x, y, color.NRGBA{R: Channel(r / cover), G: Channel(g / cover), B: Channel(b / cover), A: Channel(a)})
+			target.SetNRGBA(x, y, color.NRGBA{R: Channel(r / cover), G: Channel(g / cover), B: Channel(b / cover), A: alpha})
 		}
 	}
 
 	return target
+}
+
+// Blur applies the 3x3 Gaussian kernel passes times. The kernel is
+// separable, so each pass runs a 1-2-1 average across and then down over
+// alpha-weighted channels, repeating edge pixels.
+func Blur(frame *image.NRGBA, passes int) *image.NRGBA {
+	width, height := frame.Rect.Dx(), frame.Rect.Dy()
+	values := make([]float32, len(frame.Pix))
+	for i := 0; i+3 < len(frame.Pix); i += 4 {
+		alpha := float32(frame.Pix[i+3])
+		for c := range 3 {
+			values[i+c] = float32(frame.Pix[i+c]) * alpha / 255
+		}
+		values[i+3] = alpha
+	}
+
+	spare := make([]float32, len(values))
+	for range passes {
+		smoothRows(spare, values, width, height)
+		smoothColumns(values, spare, width, height)
+	}
+
+	target := image.NewNRGBA(frame.Rect)
+	for i := 0; i+3 < len(values); i += 4 {
+		alpha := float64(values[i+3])
+		if alpha <= 0 {
+			continue
+		}
+		for c := range 3 {
+			target.Pix[i+c] = Channel(float64(values[i+c]) * 255 / alpha)
+		}
+		target.Pix[i+3] = Channel(alpha)
+	}
+
+	return target
+}
+
+// smoothRows writes to target the 1-2-1 average of each pixel of source
+// and its left and right neighbors, repeating each row's end pixels.
+func smoothRows(target, source []float32, width, height int) {
+	stride := 4 * width
+	for row := range height {
+		start := row * stride
+		for i := range width {
+			at := start + 4*i
+			before, after := max(at-4, start), min(at+4, start+stride-4)
+			for c := range 4 {
+				target[at+c] = (source[before+c] + 2*source[at+c] + source[after+c]) / 4
+			}
+		}
+	}
+}
+
+// smoothColumns writes to target the 1-2-1 average of each pixel of source
+// and the pixels above and below it, repeating the top and bottom rows. It
+// works a row at a time so it reads memory in order.
+func smoothColumns(target, source []float32, width, height int) {
+	stride := 4 * width
+	for row := range height {
+		above := source[max(row-1, 0)*stride:][:stride]
+		middle := source[row*stride:][:stride]
+		below := source[min(row+1, height-1)*stride:][:stride]
+		out := target[row*stride:][:stride]
+		for i := range out {
+			out[i] = (above[i] + 2*middle[i] + below[i]) / 4
+		}
+	}
 }
 
 // Pixelate replaces each size by size block of frame, from its top-left
@@ -94,22 +163,46 @@ func average(frame *image.NRGBA, block image.Rectangle) color.NRGBA {
 }
 
 // FloodFill paints fill over the pixels connected to x, y that share its
-// color, in place.
+// color, in place. It fills a row's whole run at once, so it remembers only
+// the runs it still has to visit.
 func FloodFill(frame *image.NRGBA, x, y int, fill color.NRGBA) *image.NRGBA {
 	target := frame.NRGBAAt(x, y)
 	if target == fill {
 		return frame
 	}
 
-	frame.SetNRGBA(x, y, fill)
-	stack := []image.Point{{X: x, Y: y}}
-	for len(stack) > 0 {
-		point := stack[len(stack)-1]
-		stack = stack[:len(stack)-1]
-		for _, next := range []image.Point{point.Add(image.Pt(1, 0)), point.Sub(image.Pt(1, 0)), point.Add(image.Pt(0, 1)), point.Sub(image.Pt(0, 1))} {
-			if next.In(frame.Rect) && frame.NRGBAAt(next.X, next.Y) == target {
-				frame.SetNRGBA(next.X, next.Y, fill)
-				stack = append(stack, next)
+	width, height := frame.Rect.Dx(), frame.Rect.Dy()
+	matches := func(x, y int) bool { return frame.NRGBAAt(x, y) == target }
+	seeds := []image.Point{{X: x, Y: y}}
+	for len(seeds) > 0 {
+		seed := seeds[len(seeds)-1]
+		seeds = seeds[:len(seeds)-1]
+		if !matches(seed.X, seed.Y) {
+			continue
+		}
+
+		left, right := seed.X, seed.X
+		for left > 0 && matches(left-1, seed.Y) {
+			left--
+		}
+		for right < width-1 && matches(right+1, seed.Y) {
+			right++
+		}
+		for x := left; x <= right; x++ {
+			frame.SetNRGBA(x, seed.Y, fill)
+		}
+
+		for _, row := range []int{seed.Y - 1, seed.Y + 1} {
+			if row < 0 || row >= height {
+				continue
+			}
+			inRun := false
+			for x := left; x <= right; x++ {
+				match := matches(x, row)
+				if match && !inRun {
+					seeds = append(seeds, image.Pt(x, row))
+				}
+				inRun = match
 			}
 		}
 	}
@@ -118,7 +211,8 @@ func FloodFill(frame *image.NRGBA, x, y int, fill color.NRGBA) *image.NRGBA {
 }
 
 // Rotated returns frame turned clockwise by degrees on a frame of size,
-// centered, with fill around it.
+// centered, with fill around it. The turned pixels replace the fill, so
+// transparency inside the frame stays transparent.
 func Rotated(frame *image.NRGBA, degrees float64, size image.Point, fill color.NRGBA) *image.NRGBA {
 	target := Filled(size, fill)
 	sin, cos := math.Sincos(degrees * math.Pi / 180)
@@ -128,7 +222,7 @@ func Rotated(frame *image.NRGBA, degrees float64, size image.Point, fill color.N
 		cos, -sin, targetX - (cos*sourceX - sin*sourceY),
 		sin, cos, targetY - (sin*sourceX + cos*sourceY),
 	}
-	draw.CatmullRom.Transform(target, toTarget, frame, frame.Rect, draw.Over, nil)
+	draw.CatmullRom.Transform(target, toTarget, frame, frame.Rect, draw.Src, nil)
 
 	return target
 }
