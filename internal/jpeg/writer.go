@@ -229,6 +229,9 @@ type encoder struct {
 	bits, nBits uint32
 	// quant is the scaled quantization tables, in zig-zag order.
 	quant [nQuantIndex][blockSize]byte
+	// reciprocals holds, for each quant entry, the multiplier that divides
+	// by 8 times the entry, as quantize does.
+	reciprocals *[nQuantIndex][blockSize]uint64
 }
 
 func (e *encoder) flush() {
@@ -362,15 +365,42 @@ func (e *encoder) writeDHT(nComponent int) {
 // writeBlock writes a block of pixel data using the given quantization table,
 // returning the post-quantized DC value of the DCT-transformed block. b is in
 // natural (not zig-zag) order.
+// reciprocalShift is the fixed-point precision of the quantizer's
+// reciprocals. Inputs below 2^40 / 2040, far above what fdct produces,
+// divide exactly.
+const reciprocalShift = 40
+
+// setReciprocals fills e.reciprocals from e.quant.
+func (e *encoder) setReciprocals() {
+	e.reciprocals = new([nQuantIndex][blockSize]uint64)
+	for i := range e.quant {
+		for j, q := range e.quant[i] {
+			divisor := 8 * uint64(q)
+			e.reciprocals[i][j] = (1<<reciprocalShift + divisor - 1) / divisor
+		}
+	}
+}
+
+// quantize returns div(a, 8*quant), given half of that divisor and its
+// reciprocal, multiplying instead of dividing and without branching on the
+// sign.
+func quantize(a int32, half int64, reciprocal uint64) int32 {
+	sign := int64(a >> 31)
+	magnitude := (int64(a) ^ sign) - sign
+
+	return int32((int64((uint64(magnitude+half)*reciprocal)>>reciprocalShift) ^ sign) - sign)
+}
+
 func (e *encoder) writeBlock(b *block, q quantIndex, prevDC int32) int32 {
 	fdct(b)
+	quant, reciprocals := &e.quant[q], &e.reciprocals[q]
 	// Emit the DC delta.
-	dc := div(b[0], 8*int32(e.quant[q][0]))
+	dc := quantize(b[0], int64(quant[0])*4, reciprocals[0])
 	e.emitHuffRLE(huffIndex(2*q+0), 0, dc-prevDC)
 	// Emit the AC components.
 	h, runLength := huffIndex(2*q+1), int32(0)
 	for zig := 1; zig < blockSize; zig++ {
-		ac := div(b[unzig[zig]], 8*int32(e.quant[q][zig]))
+		ac := quantize(b[unzig[zig]], int64(quant[zig])*4, reciprocals[zig])
 		if ac == 0 {
 			runLength++
 		} else {
@@ -550,7 +580,7 @@ func (e *encoder) writeSOS(m image.Image) {
 	for k := range parts {
 		parts[k] = &bufferWriter{}
 		wg.Go(func() {
-			part := encoder{w: parts[k], quant: e.quant}
+			part := encoder{w: parts[k], quant: e.quant, reciprocals: e.reciprocals}
 			part.writeRows(m, k*rowsPerStripe, min((k+1)*rowsPerStripe, mcuRows), mcuSize)
 		})
 	}
@@ -628,21 +658,27 @@ func (e *encoder) writeRows(m image.Image, start, end, mcuSize int) {
 
 // opaqueNRGBAToYCbCr is like rgbaToYCbCr for an NRGBA image whose pixels
 // are all opaque, as the image package's flattened frames are; it ignores
-// alpha.
+// alpha. It inlines color.RGBToYCbCr; for 8-bit inputs only the upper
+// clamp of Cb and Cr can apply.
 func opaqueNRGBAToYCbCr(m *image.NRGBA, p image.Point, yBlock, cbBlock, crBlock *block) {
 	b := m.Bounds()
 	xmax := b.Max.X - 1
 	ymax := b.Max.Y - 1
+	inside := p.X+7 <= xmax && p.Y+7 <= ymax
 	for j := 0; j < 8; j++ {
 		sj := min(p.Y+j, ymax)
-		offset := (sj-b.Min.Y)*m.Stride - b.Min.X*4
+		row := m.Pix[(sj-b.Min.Y)*m.Stride:]
 		for i := 0; i < 8; i++ {
-			sx := min(p.X+i, xmax)
-			pix := m.Pix[offset+sx*4:]
-			yy, cb, cr := color.RGBToYCbCr(pix[0], pix[1], pix[2])
-			yBlock[8*j+i] = int32(yy)
-			cbBlock[8*j+i] = int32(cb)
-			crBlock[8*j+i] = int32(cr)
+			offset := (p.X + i - b.Min.X) * 4
+			if !inside {
+				offset = (min(p.X+i, xmax) - b.Min.X) * 4
+			}
+			pix := row[offset : offset+3 : offset+3]
+			r, g, bl := int32(pix[0]), int32(pix[1]), int32(pix[2])
+			k := 8*j + i
+			yBlock[k] = (19595*r + 38470*g + 7471*bl + 1<<15) >> 16
+			cbBlock[k] = min((-11056*r-21712*g+32768*bl+257<<15)>>16, 255)
+			crBlock[k] = min((32768*r-27440*g-5328*bl+257<<15)>>16, 255)
 		}
 	}
 }
@@ -699,6 +735,7 @@ func Encode(w io.Writer, m image.Image, o *Options) error {
 			e.quant[i][j] = uint8(x)
 		}
 	}
+	e.setReciprocals()
 	// Compute number of components based on input image type.
 	nComponent := 3
 	switch m.(type) {

@@ -27,7 +27,12 @@ func Filled(size image.Point, fill color.NRGBA) *image.NRGBA {
 }
 
 // Flatten draws source over background for formats without transparency.
+// An opaque source has nothing to draw over, so Flatten returns it as is.
 func Flatten(source *image.NRGBA, background color.NRGBA) *image.NRGBA {
+	if Opaque(source) {
+		return source
+	}
+
 	target := image.NewNRGBA(source.Rect)
 	for i := 0; i < len(source.Pix); i += 4 {
 		alpha := uint32(source.Pix[i+3])
@@ -39,6 +44,17 @@ func Flatten(source *image.NRGBA, background color.NRGBA) *image.NRGBA {
 	}
 
 	return target
+}
+
+// Opaque reports whether every pixel of frame is fully opaque.
+func Opaque(frame *image.NRGBA) bool {
+	for i := 3; i < len(frame.Pix); i += 4 {
+		if frame.Pix[i] != 255 {
+			return false
+		}
+	}
+
+	return true
 }
 
 // Cropped returns the area of size at origin in source, with fill where the
