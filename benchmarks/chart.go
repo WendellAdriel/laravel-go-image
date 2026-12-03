@@ -7,7 +7,10 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+
+	"github.com/gen2brain/webp"
 )
 
 const (
@@ -20,7 +23,7 @@ const (
 	labelWidth = 130
 	plotWidth  = 640
 	rowHeight  = 34
-	topMargin  = 70
+	topMargin  = 88
 )
 
 // chart reads the medians run printed for each runtime and writes
@@ -86,8 +89,8 @@ func timings(names []string, goTimes, phpTimes map[string]float64) string {
 		bar(&bars, y+17, 11, phpTimes[name]/most, phpColor, milliseconds(phpTimes[name]))
 	}
 
-	legend := fmt.Sprintf(`<rect x="%d" y="42" width="12" height="12" rx="2" fill="%s"/><text x="%d" y="52">Laravel Go Image</text>`+
-		`<rect x="%d" y="42" width="12" height="12" rx="2" fill="%s"/><text x="%d" y="52">Intervention Image (PHP, GD)</text>`,
+	legend := fmt.Sprintf(`<rect x="%d" y="58" width="12" height="12" rx="2" fill="%s"/><text x="%d" y="68">Laravel Go Image</text>`+
+		`<rect x="%d" y="58" width="12" height="12" rx="2" fill="%s"/><text x="%d" y="68">Intervention Image (PHP, GD)</text>`,
 		labelWidth, goColor, labelWidth+18, labelWidth+160, phpColor, labelWidth+178)
 
 	return svg(len(names), "Median time per operation, lower is better", legend, bars.String())
@@ -122,7 +125,7 @@ func speedup(names []string, goTimes, phpTimes map[string]float64) string {
 				float64(middle)-length, y+7, length, phpColor, middle+6, y+22, 1/ratios[i])
 		}
 	}
-	legend := fmt.Sprintf(`<text x="%d" y="52">← PHP faster</text><text x="%d" y="52" text-anchor="end">Go faster →</text>`,
+	legend := fmt.Sprintf(`<text x="%d" y="68">← PHP faster</text><text x="%d" y="68" text-anchor="end">Go faster →</text>`,
 		labelWidth, labelWidth+plotWidth)
 
 	return svg(len(names), "How many times faster Go is than PHP, log scale", legend, bars.String())
@@ -146,11 +149,24 @@ func milliseconds(ms float64) string {
 	return fmt.Sprintf("%.0f ms", ms)
 }
 
+// machine describes where the charts are drawn, which is where run.sh
+// measured both runtimes.
+func machine() string {
+	encoder := "system libwebp"
+	if webp.Dynamic() != nil {
+		encoder = "libwebp in WebAssembly"
+	}
+
+	return fmt.Sprintf("%d CPUs, %s/%s, %s. Go uses every CPU, GD one. WebP through %s.",
+		runtime.NumCPU(), runtime.GOOS, runtime.GOARCH, runtime.Version(), encoder)
+}
+
 func svg(rows int, title, legend, body string) string {
 	height := topMargin + rows*rowHeight + 20
 
 	return fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="%s">`+
 		`<rect width="100%%" height="100%%" rx="12" fill="#ffffff" stroke="%s"/>`+
-		`<text x="%d" y="28" font-size="16" font-weight="600">%s</text>%s%s</svg>
-`, chartWidth, height, chartWidth, height, textColor, gridColor, labelWidth, html.EscapeString(title), legend, body)
+		`<text x="%d" y="28" font-size="16" font-weight="600">%s</text>`+
+		`<text x="%d" y="46" font-size="12" fill="#6b7280">%s</text>%s%s</svg>
+`, chartWidth, height, chartWidth, height, textColor, gridColor, labelWidth, html.EscapeString(title), labelWidth, html.EscapeString(machine()), legend, body)
 }
