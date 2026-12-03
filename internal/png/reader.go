@@ -365,14 +365,12 @@ func (d *decoder) Read(p []byte) (int, error) {
 // decode decodes the IDAT data into an image.
 func (d *decoder) decode() (image.Image, error) {
 	var source io.Reader = d
-	var gathered *bytes.Reader
 	if d.src != nil {
 		idat, err := d.gatherIDAT()
 		if err != nil {
 			return nil, err
 		}
-		gathered = bytes.NewReader(idat)
-		source = gathered
+		source = bytes.NewReader(idat)
 	}
 	r, err := zlib.NewReader(source)
 	if err != nil {
@@ -418,7 +416,7 @@ func (d *decoder) decode() (image.Image, error) {
 	if err != nil && err != io.EOF {
 		return nil, FormatError(err.Error())
 	}
-	if n != 0 || d.idatLength != 0 || (gathered != nil && gathered.Len() != 0) {
+	if n != 0 || d.idatLength != 0 {
 		return nil, FormatError("too much pixel data")
 	}
 

@@ -60,9 +60,14 @@ func (ra *readahead) fill(r io.Reader) {
 		case <-ra.done:
 			return
 		}
-		n, err := io.ReadFull(r, buf)
-		if err == io.ErrUnexpectedEOF {
-			err = io.EOF
+		// Fill the block, keeping the error that stopped it as r
+		// reported it, so a cut-off stream stays an error.
+		var n int
+		var err error
+		for n < len(buf) && err == nil {
+			var read int
+			read, err = r.Read(buf[n:])
+			n += read
 		}
 		select {
 		case ra.full <- aheadBlock{data: buf[:n], buffer: buf, err: err}:
