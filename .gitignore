@@ -4,3 +4,7 @@
 /demos/
 /.amp/services.yaml
 /benchmarks/php/vendor/
+/node_modules/
+/docs/.vitepress/cache/
+/docs/.vitepress/dist/
+/package-lock.json
