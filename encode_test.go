@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/routing"
@@ -95,7 +96,7 @@ func TestQualityShrinksJPEGsAndIsValidated(t *testing.T) {
 func TestFormatsWithoutTransparencyUseTheBackground(t *testing.T) {
 	img := open(t, "transparent.png").SetBackground("00f")
 
-	for _, format := range []image.Format{image.JPEG, image.BMP} {
+	for _, format := range []image.Format{image.JPEG, image.BMP, image.GIF} {
 		encoded, err := img.Encode(format)
 		if err != nil {
 			t.Fatal(err)
@@ -106,6 +107,13 @@ func TestFormatsWithoutTransparencyUseTheBackground(t *testing.T) {
 		}
 
 		assertColor(t, decoded, 3, 5, red)
+		if format == image.GIF {
+			if decoded.ColorAt(16, 5) != (image.Color{}) {
+				t.Fatalf("GIF pixel = %v, want it still transparent", decoded.ColorAt(16, 5))
+			}
+
+			continue
+		}
 		assertColor(t, decoded, 16, 5, blue)
 	}
 
@@ -133,7 +141,7 @@ func TestAnimatedGIFsRoundTrip(t *testing.T) {
 	}
 
 	frames := decoded.Frames()
-	if len(frames) != 3 || decoded.Loops() != 0 || frames[2].Delay != 300_000_000 {
+	if len(frames) != 3 || decoded.Loops() != 0 || frames[2].Delay != 300*time.Millisecond {
 		t.Fatalf("got %d frames, %d loops, last delay %v; want 3 frames looping forever, 300ms last", len(frames), decoded.Loops(), frames[2].Delay)
 	}
 	if got := image.Color(frames[1].Image.NRGBAAt(5, 5)); got != green {
@@ -167,6 +175,21 @@ func TestSaveWritesByExtensionOrToTheOrigin(t *testing.T) {
 		if saved.Origin().Format != format {
 			t.Errorf("%s holds %s, want %s", name, saved.Origin().Format, format)
 		}
+	}
+
+	upload := filepath.Join(dir, "upload")
+	if err := os.WriteFile(upload, fixture(t, "quadrants.png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := open(t, "quadrants.png").Save(upload); !errors.Is(err, image.ErrNotSupported) {
+		t.Errorf("Save(upload) = %v, want ErrNotSupported for a path without an extension", err)
+	}
+	extensionless, err := image.New().Open(upload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := extensionless.Save(""); err != nil {
+		t.Errorf("Save(\"\") on a file without an extension = %v, want it saved as its origin format", err)
 	}
 
 	if err := image.New().Canvas(2, 2).Save(""); err == nil {
@@ -218,6 +241,7 @@ func TestStoreAndResponse(t *testing.T) {
 	}
 
 	client.Get("/show/webp").AssertOK().AssertHeader("Content-Type", "image/webp")
+	client.Get("/show/JPG").AssertOK().AssertHeader("Content-Type", "image/jpeg")
 	client.Get("/show").AssertOK().AssertHeader("Content-Type", "image/png")
 	client.Get("/show/avif").AssertStatus(http.StatusUnsupportedMediaType)
 	client.Get("/broken").AssertStatus(http.StatusInternalServerError)

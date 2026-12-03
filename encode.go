@@ -67,8 +67,10 @@ func (e *Encoded) DataURI() string {
 }
 
 // Encode encodes the image in format, or in the format it was decoded from
-// when format is "", or as JPEG for an image created in code. AVIF and HEIC
-// return an error that matches [ErrNotSupported].
+// when format is "", or as JPEG for an image created in code. The format may
+// also be any name [FormatOf] reads, such as "jpg". Formats other than GIF
+// encode only the first frame of an animation. AVIF and HEIC return an error
+// that matches [ErrNotSupported].
 func (img *Image) Encode(format Format, opts ...Option) (*Encoded, error) {
 	if img.err != nil {
 		return nil, img.err
@@ -82,9 +84,12 @@ func (img *Image) Encode(format Format, opts ...Option) (*Encoded, error) {
 		return nil, fmt.Errorf("image: the quality %d is outside 0 to 100: pass image.Quality a value in that range", o.quality)
 	}
 
-	format = img.targetFormat(format)
+	format, err := img.targetFormat(format)
+	if err != nil {
+		return nil, err
+	}
 	var buf bytes.Buffer
-	if err := img.encodeTo(&buf, format, o); err != nil {
+	if err = img.encodeTo(&buf, format, o); err != nil {
 		return nil, err
 	}
 
@@ -92,16 +97,24 @@ func (img *Image) Encode(format Format, opts ...Option) (*Encoded, error) {
 }
 
 // Save encodes the image in the format of path's extension and writes it to
-// path, or to the file it was opened from when path is "".
+// path. When path is "", it writes to the file the image was opened from, in
+// that file's extension's format or else the format it was decoded from.
 func (img *Image) Save(path string, opts ...Option) error {
-	if path == "" {
-		path = img.origin.Path
-	}
-	if path == "" {
+	var encoded *Encoded
+	var err error
+	switch {
+	case path != "":
+		encoded, err = img.encodeFor(path, opts)
+	case img.origin.Path == "":
 		return errors.New("image: the image wasn't opened from a file: give Save a path")
+	default:
+		path = img.origin.Path
+		format, unknown := FormatOf(path)
+		if unknown != nil {
+			format = img.origin.Format
+		}
+		encoded, err = img.Encode(format, opts...)
 	}
-
-	encoded, err := img.encodeFor(path, opts)
 	if err != nil {
 		return err
 	}
@@ -138,14 +151,14 @@ func (img *Image) encodeFor(path string, opts []Option) (*Encoded, error) {
 	return img.Encode(format, opts...)
 }
 
-func (img *Image) targetFormat(format Format) Format {
+func (img *Image) targetFormat(format Format) (Format, error) {
 	switch {
-	case format != "":
-		return format
-	case img.origin.Format != "":
-		return img.origin.Format
+	case format == "" && img.origin.Format != "":
+		return img.origin.Format, nil
+	case format == "":
+		return JPEG, nil
 	default:
-		return JPEG
+		return FormatOf(string(format))
 	}
 }
 
@@ -168,8 +181,6 @@ func (img *Image) encodeTo(buf *bytes.Buffer, format Format, o options) error {
 		err = tiff.Encode(buf, first, &tiff.Options{Compression: tiff.Deflate})
 	case AVIF, HEIC:
 		return fmt.Errorf("%w: encoding %s needs a C library: encode as WebP or JPEG instead", ErrNotSupported, format)
-	default:
-		return fmt.Errorf("%w: %q isn't a format: use a constant such as image.WEBP, or image.FormatOf", ErrNotSupported, format)
 	}
 	if err != nil {
 		return fmt.Errorf("image: encoding %s: %w", format, err)
