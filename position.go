@@ -87,7 +87,14 @@ func (a Alignment) origin(outer, inner stdimage.Point) stdimage.Point {
 
 // anchor returns the alignment's point on an area of the given size.
 func (a Alignment) anchor(size stdimage.Point) stdimage.Point {
-	across, down := geometry.Middle, geometry.Middle
+	across, down := a.places()
+
+	return geometry.Anchor(size, across, down)
+}
+
+// places returns where the alignment sits across and down an area.
+func (a Alignment) places() (across, down geometry.Place) {
+	across, down = geometry.Middle, geometry.Middle
 	switch a {
 	case TopLeft, Left, BottomLeft:
 		across = geometry.Start
@@ -101,7 +108,7 @@ func (a Alignment) anchor(size stdimage.Point) stdimage.Point {
 		down = geometry.End
 	}
 
-	return geometry.Anchor(size, across, down)
+	return across, down
 }
 
 // originOf returns where an area of size inner starts inside outer at

@@ -215,7 +215,7 @@ func (img *Image) Fill(value string) *Image {
 		return img.fail(err)
 	}
 
-	return img.mapColors(func(c color.NRGBA) color.NRGBA { return over(color.NRGBA(fill), c) })
+	return img.mapColors(func(c color.NRGBA) color.NRGBA { return raster.Over(color.NRGBA(fill), c) })
 }
 
 // FillAt paints a color, written as [ParseColor] reads it, over the area
@@ -259,19 +259,6 @@ func (img *Image) mapChannels(change func(v float64) float64) *Image {
 	return img.mapColors(func(c color.NRGBA) color.NRGBA {
 		return color.NRGBA{R: table[c.R], G: table[c.G], B: table[c.B], A: c.A}
 	})
-}
-
-// over blends top over bottom.
-func over(top, bottom color.NRGBA) color.NRGBA {
-	alpha := float64(top.A) / 255
-	under := float64(bottom.A) / 255 * (1 - alpha)
-	total := alpha + under
-	if total == 0 {
-		return color.NRGBA{}
-	}
-	blend := func(a, b uint8) uint8 { return raster.Channel((float64(a)*alpha + float64(b)*under) / total) }
-
-	return color.NRGBA{R: blend(top.R, bottom.R), G: blend(top.G, bottom.G), B: blend(top.B, bottom.B), A: raster.Channel(total * 255)}
 }
 
 // checkLevel refuses a value outside low to high, naming it in the error,
