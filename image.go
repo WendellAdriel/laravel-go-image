@@ -35,7 +35,8 @@ type Manager struct {
 }
 
 // New returns the package. Each configure function changes the settings that
-// the package read from the environment.
+// the package read from the environment. Outside an application, the manager
+// uses the defaults changed by configure.
 func New(configure ...func(cfg *Config)) *Manager {
 	m := &Manager{configure: configure}
 	m.config = m.apply(defaults())
@@ -59,7 +60,7 @@ func (m *Manager) Register(app *laravel.Registrar) error {
 	})
 
 	if _, err := ParseColor(m.config.BackgroundColor); err != nil {
-		return fmt.Errorf("the background color %q isn't a color: set IMAGE_BACKGROUND_COLOR to a color such as ffffff", m.config.BackgroundColor)
+		return fmt.Errorf("set IMAGE_BACKGROUND_COLOR or Config.BackgroundColor to a color such as ffffff: %w", err)
 	}
 	app.Services(m)
 
