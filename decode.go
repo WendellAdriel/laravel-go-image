@@ -187,7 +187,7 @@ func decodeFrames(format Format, data []byte, animation bool) ([]Frame, int, err
 	case GIF:
 		return decodeGIF(data, animation)
 	case JPEG:
-		decoded, err = jpeg.Decode(bytes.NewReader(data))
+		decoded, err = jpeg.DecodeBytes(data)
 	case PNG:
 		decoded, err = png.Decode(bytes.NewReader(data))
 	case BMP:

@@ -5,6 +5,8 @@ import (
 	"image"
 	"image/color"
 	stdjpeg "image/jpeg"
+	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 )
@@ -64,32 +66,66 @@ func TestStripesDecodeLikeOneScan(t *testing.T) {
 	}
 }
 
-// TestDecodeMatchesTheStandardLibrary decodes a baseline file with the
-// parallel reconstruction and, on one CPU, block by block as it reads, and
-// compares every pixel with the standard library.
+// TestDecodeMatchesTheStandardLibrary decodes a baseline file and the
+// test files, with the parallel reconstruction and, on one CPU, block by
+// block as it reads, from a reader and from bytes, and compares the result
+// with the standard library's.
 func TestDecodeMatchesTheStandardLibrary(t *testing.T) {
 	var buf bytes.Buffer
 	if err := stdjpeg.Encode(&buf, gradient(333, 250), &stdjpeg.Options{Quality: 80}); err != nil {
 		t.Fatal(err)
 	}
-	theirs, err := stdjpeg.Decode(bytes.NewReader(buf.Bytes()))
+	inputs := map[string][]byte{"gradient": buf.Bytes()}
+	files, err := filepath.Glob("testdata/*.jpg")
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := theirs.(*image.YCbCr)
+	for _, file := range files {
+		if inputs[file], err = os.ReadFile(file); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decoders := map[string]func([]byte) (image.Image, error){
+		"Decode":      func(data []byte) (image.Image, error) { return Decode(bytes.NewReader(data)) },
+		"DecodeBytes": DecodeBytes,
+	}
 
-	for _, procs := range []int{4, 1} {
-		previous := runtime.GOMAXPROCS(procs)
-		ours, err := Decode(bytes.NewReader(buf.Bytes()))
-		runtime.GOMAXPROCS(previous)
+	for name, data := range inputs {
+		theirs, err := stdjpeg.Decode(bytes.NewReader(data))
 		if err != nil {
 			t.Fatal(err)
 		}
-		a := ours.(*image.YCbCr)
-		if !bytes.Equal(a.Y, b.Y) || !bytes.Equal(a.Cb, b.Cb) || !bytes.Equal(a.Cr, b.Cr) {
-			t.Fatalf("decoded planes on %d CPUs differ from the standard library's", procs)
+		for decoder, decode := range decoders {
+			for _, procs := range []int{4, 1} {
+				previous := runtime.GOMAXPROCS(procs)
+				ours, err := decode(data)
+				runtime.GOMAXPROCS(previous)
+				if err != nil {
+					t.Fatalf("%s with %s on %d CPUs: %v", name, decoder, procs, err)
+				}
+				if !samePixels(ours, theirs) {
+					t.Fatalf("%s with %s on %d CPUs differs from the standard library", name, decoder, procs)
+				}
+			}
 		}
 	}
+}
+
+// samePixels reports whether a and b have the same bounds and colors. The
+// padding past the bounds may differ, since blocks there aren't shown.
+func samePixels(a, b image.Image) bool {
+	if a.Bounds() != b.Bounds() {
+		return false
+	}
+	for y := a.Bounds().Min.Y; y < a.Bounds().Max.Y; y++ {
+		for x := a.Bounds().Min.X; x < a.Bounds().Max.X; x++ {
+			if a.At(x, y) != b.At(x, y) {
+				return false
+			}
+		}
+	}
+
+	return true
 }
 
 // TestZeroHeightRoundTrips encodes and decodes an image with no rows,

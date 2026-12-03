@@ -1,6 +1,7 @@
 package raster
 
 import (
+	"encoding/binary"
 	"image"
 	"image/color"
 
@@ -113,11 +114,8 @@ func yCbCrRow(src *image.YCbCr) func(y int, out []uint8) {
 			next := min(((bounds.Min.X+x)>>shiftX+1)<<shiftX-bounds.Min.X, width)
 			for ; x < next; x++ {
 				luma := int32(lumas[x]) * 0x10101
-				o := out[x*4 : x*4+4 : x*4+4]
-				o[0] = fixedByte(luma + red)
-				o[1] = fixedByte(luma + green)
-				o[2] = fixedByte(luma + blue)
-				o[3] = 255
+				pixel := uint32(fixedByte(luma+red)) | uint32(fixedByte(luma+green))<<8 | uint32(fixedByte(luma+blue))<<16 | 0xff000000
+				binary.LittleEndian.PutUint32(out[x*4:], pixel)
 			}
 		}
 	}

@@ -36,6 +36,11 @@ type huffman struct {
 	maxCodes [maxCodeLength]int32
 	// valsIndices[i] is the index into vals of minCodes[i].
 	valsIndices [maxCodeLength]int32
+	// fast is fastScan's look-up table for the next fastBits bits. The high
+	// 8 bits are the encoded value and the low 8 bits the code length, or 0
+	// for a longer code. fastValid reports whether the codes fit it.
+	fast      [1 << fastBits]uint16
+	fastValid bool
 }
 
 // errShortHuffmanData means that an unexpected EOF occurred while decoding
@@ -186,6 +191,7 @@ func (d *decoder) processDHT(n int) error {
 			}
 			c <<= 1
 		}
+		h.fastValid = h.buildFast(nCodes)
 	}
 	return nil
 }
