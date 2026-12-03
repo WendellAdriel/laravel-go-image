@@ -35,7 +35,7 @@ func ToNRGBA(source image.Image) *image.NRGBA {
 		}
 	case *image.Paletted:
 		colors := make([]color.NRGBA, 256)
-		for i, c := range src.Palette {
+		for i, c := range src.Palette[:min(len(src.Palette), 256)] {
 			colors[i] = color.NRGBAModel.Convert(c).(color.NRGBA)
 		}
 		row = func(y int, out []uint8) {

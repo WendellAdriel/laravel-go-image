@@ -523,8 +523,8 @@ func (e *encoder) writeSOS(m image.Image) {
 	// rows in parallel. Each stripe is a restart interval: it starts its DC
 	// predictions afresh, ends on a byte boundary, and a RST marker joins it
 	// to the next, as decoders expect after a DRI marker.
-	stripes := min(runtime.GOMAXPROCS(0), mcuRows, max(1, bounds.Dx()*bounds.Dy()/(1<<17)))
-	rowsPerStripe := (mcuRows + stripes - 1) / stripes
+	stripes := max(1, min(runtime.GOMAXPROCS(0), mcuRows, bounds.Dx()*bounds.Dy()/(1<<17)))
+	rowsPerStripe := max(1, (mcuRows+stripes-1)/stripes)
 	rowsPerStripe = min(rowsPerStripe, max(1, 0xffff/max(mcusPerRow, 1)))
 	stripes = (mcuRows + rowsPerStripe - 1) / rowsPerStripe
 	if stripes > 1 {

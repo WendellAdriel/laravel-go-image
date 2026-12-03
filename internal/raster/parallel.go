@@ -5,7 +5,7 @@ import (
 	"sync"
 )
 
-// rowsPerWorker is the fewest pixels a goroutine takes on, so small images
+// pixelsPerWorker is the fewest pixels a goroutine takes on, so small images
 // don't pay for goroutines they can't use.
 const pixelsPerWorker = 1 << 15
 

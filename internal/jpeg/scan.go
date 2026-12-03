@@ -164,9 +164,9 @@ func (d *decoder) processSOS(n int) error {
 		d.makeImg(mxx, myy)
 	}
 	// Unlike the standard library, baseline images also keep their
-	// coefficients, so reconstructProgressiveImage can run the inverse DCT
-	// in parallel once every scan is read.
-	{
+	// coefficients on several CPUs, so reconstructProgressiveImage can run
+	// the inverse DCT in parallel once every scan is read.
+	if d.keepCoeffs {
 		for i := 0; i < nComp; i++ {
 			compIndex := scan[i].compIndex
 			if d.progCoeffs[compIndex] == nil {
@@ -303,8 +303,12 @@ func (d *decoder) processSOS(n int) error {
 						}
 					}
 
-					// Save the coefficients for reconstructProgressiveImage.
-					d.progCoeffs[compIndex][by*mxx*hi+bx] = b
+					if d.keepCoeffs {
+						// Save the coefficients for reconstructProgressiveImage.
+						d.progCoeffs[compIndex][by*mxx*hi+bx] = b
+					} else if err := d.reconstructBlock(&b, bx, by, int(compIndex)); err != nil {
+						return err
+					}
 				} // for j
 			} // for i
 			mcu++
@@ -460,6 +464,9 @@ func (d *decoder) reconstructProgressiveImage() error {
 		h := 8 * d.maxH / d.comp[i].h
 		stride := mxx * d.comp[i].h
 		rows := (d.height + v - 1) / v
+		if rows == 0 {
+			continue
+		}
 		workers := min(runtime.GOMAXPROCS(0), rows)
 		band := (rows + workers - 1) / workers
 		for start := 0; start < rows; start += band {
