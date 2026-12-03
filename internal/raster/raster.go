@@ -41,20 +41,6 @@ func Flatten(source *image.NRGBA, background color.NRGBA) *image.NRGBA {
 	return target
 }
 
-// Scale resamples the area of source into the area of target, replacing
-// what target held there.
-func Scale(target *image.NRGBA, area image.Rectangle, source *image.NRGBA, from image.Rectangle) {
-	draw.CatmullRom.Scale(target, area, source, from, draw.Src, nil)
-}
-
-// Resized returns source resampled to size.
-func Resized(source *image.NRGBA, from image.Rectangle, size image.Point) *image.NRGBA {
-	target := image.NewNRGBA(image.Rectangle{Max: size})
-	Scale(target, target.Rect, source, from)
-
-	return target
-}
-
 // Cropped returns the area of size at origin in source, with fill where the
 // area reaches outside source.
 func Cropped(source *image.NRGBA, origin, size image.Point, fill color.NRGBA) *image.NRGBA {
