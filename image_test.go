@@ -135,3 +135,19 @@ func TestParseColor(t *testing.T) {
 		}
 	}
 }
+
+func TestCloneChangesIndependently(t *testing.T) {
+	original := open(t, "animation.gif")
+	clone := original.Clone().Invert().SetLoops(3)
+	clone.Exif()["IFD0.Make"] = "Go"
+
+	if got := original.ColorAt(5, 5); got != red {
+		t.Errorf("original = %v after changing the clone, want red", got)
+	}
+	if original.Loops() != 0 || original.Exif()["IFD0.Make"] != nil {
+		t.Errorf("original loops %d and Exif %v changed with the clone", original.Loops(), original.Exif())
+	}
+	if len(clone.Frames()) != 3 || clone.ColorAt(5, 5) != cyan {
+		t.Errorf("clone has %d frames and %v, want 3 inverted frames", len(clone.Frames()), clone.ColorAt(5, 5))
+	}
+}

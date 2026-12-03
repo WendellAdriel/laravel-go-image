@@ -5,7 +5,10 @@ package image
 import (
 	stdimage "image"
 	"image/color"
+	"maps"
 	"time"
+
+	"github.com/WendellAdriel/laravel-go-image/internal/raster"
 )
 
 // Image is an image with one frame, or several for an animation. Its
@@ -122,6 +125,19 @@ func (img *Image) Bounds() stdimage.Rectangle {
 // At returns the color of the first frame's pixel at x and y.
 func (img *Image) At(x, y int) color.Color {
 	return img.frames[0].Image.NRGBAAt(x, y)
+}
+
+// Clone returns a copy of the image that changes independently of it, with
+// its frames, Exif tags, background, and error.
+func (img *Image) Clone() *Image {
+	clone := *img
+	clone.frames = make([]Frame, len(img.frames))
+	for i, frame := range img.frames {
+		clone.frames[i] = Frame{Image: raster.Clone(frame.Image), Delay: frame.Delay}
+	}
+	clone.exif = maps.Clone(img.exif)
+
+	return &clone
 }
 
 // fail keeps err unless the image already failed, and returns the image.
