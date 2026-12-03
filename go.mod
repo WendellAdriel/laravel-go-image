@@ -3,6 +3,7 @@ module github.com/WendellAdriel/laravel-go-image
 go 1.27.4
 
 require (
+	github.com/HugoSmits86/nativewebp v1.3.0
 	go.laravel.com v0.1.1
 	golang.org/x/image v0.48.0
 )
