@@ -1,7 +1,7 @@
-package image
+package colors
 
-// namedColors are the CSS color names, as hex.
-var namedColors = map[string]string{
+// names maps the CSS color names to hex.
+var names = map[string]string{
 	"aliceblue":            "f0f8ff",
 	"antiquewhite":         "faebd7",
 	"aqua":                 "00ffff",

@@ -4,9 +4,9 @@ import (
 	"fmt"
 	stdimage "image"
 	"image/color"
-	"math"
 
-	"golang.org/x/image/draw"
+	"github.com/WendellAdriel/laravel-go-image/internal/geometry"
+	"github.com/WendellAdriel/laravel-go-image/internal/raster"
 )
 
 // Resize changes the image's size to width and height, stretching it. A
@@ -19,7 +19,7 @@ func (img *Image) Resize(width, height int) *Image {
 		return img.fail(err)
 	}
 
-	return img.scaleTo(resized(img.Size(), width, height))
+	return img.scaleTo(geometry.Resized(img.Size(), width, height))
 }
 
 // ResizeDown changes the image's size like [Image.Resize], but never makes
@@ -32,7 +32,7 @@ func (img *Image) ResizeDown(width, height int) *Image {
 		return img.fail(err)
 	}
 
-	return img.scaleTo(capped(resized(img.Size(), width, height), img.Size()))
+	return img.scaleTo(geometry.Capped(geometry.Resized(img.Size(), width, height), img.Size()))
 }
 
 // Scale changes the image's size and keeps its aspect ratio. Given one side
@@ -46,7 +46,7 @@ func (img *Image) Scale(width, height int) *Image {
 		return img.fail(err)
 	}
 
-	return img.scaleTo(scaled(img.Size(), width, height))
+	return img.scaleTo(geometry.Scaled(img.Size(), width, height))
 }
 
 // ScaleDown scales the image like [Image.Scale], but never makes it larger
@@ -59,7 +59,7 @@ func (img *Image) ScaleDown(width, height int) *Image {
 		return img.fail(err)
 	}
 
-	return img.scaleTo(capped(scaled(img.Size(), width, height), img.Size()))
+	return img.scaleTo(geometry.Capped(geometry.Scaled(img.Size(), width, height), img.Size()))
 }
 
 // Cover crops the largest area with the aspect ratio of width and height
@@ -83,18 +83,15 @@ func (img *Image) cover(width, height int, position Position, down bool) *Image 
 	}
 
 	target := stdimage.Pt(width, height)
-	crop := contained(target, img.Size())
+	crop := geometry.Contained(target, img.Size())
 	area := stdimage.Rectangle{Min: originOf(position, img.Size(), crop)}
 	area.Max = area.Min.Add(crop)
 	if down {
-		target = capped(target, crop)
+		target = geometry.Capped(target, crop)
 	}
 
 	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA {
-		modified := stdimage.NewNRGBA(stdimage.Rectangle{Max: target})
-		draw.CatmullRom.Scale(modified, modified.Rect, frame, area, draw.Src, nil)
-
-		return modified
+		return raster.Resized(frame, area, target)
 	})
 }
 
@@ -120,16 +117,16 @@ func (img *Image) contain(width, height int, position Position, down bool) *Imag
 	}
 
 	canvas := stdimage.Pt(width, height)
-	inner := contained(img.Size(), canvas)
+	inner := geometry.Contained(img.Size(), canvas)
 	if down {
-		inner = capped(inner, img.Size())
+		inner = geometry.Capped(inner, img.Size())
 	}
 	area := stdimage.Rectangle{Min: originOf(position, canvas, inner)}
 	area.Max = area.Min.Add(inner)
 
 	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA {
-		modified := img.filled(canvas)
-		draw.CatmullRom.Scale(modified, area, frame, frame.Rect, draw.Src, nil)
+		modified := raster.Filled(canvas, color.NRGBA(img.background))
+		raster.Scale(modified, area, frame, frame.Rect)
 
 		return modified
 	})
@@ -160,7 +157,7 @@ func (img *Image) ResizeCanvas(width, height int, position Position) *Image {
 		return img.fail(err)
 	}
 
-	return img.crop(resized(img.Size(), width, height), position)
+	return img.crop(geometry.Resized(img.Size(), width, height), position)
 }
 
 // ResizeCanvasRelative grows the image's canvas by width and height, or
@@ -192,17 +189,7 @@ func (img *Image) Trim(tolerance int) *Image {
 		return img.fail(fmt.Errorf("%w: trimming an animation: trim a single frame image instead", ErrNotSupported))
 	}
 
-	frame := img.frames[0].Image
-	corner := cornerColor(frame)
-	limit := math.Max(float64(tolerance), 0.5) / 100 * math.Sqrt(4*255*255)
-	var kept stdimage.Rectangle
-	for y := range frame.Rect.Dy() {
-		for x := range frame.Rect.Dx() {
-			if distance(frame.NRGBAAt(x, y), corner) > limit {
-				kept = kept.Union(stdimage.Rect(x, y, x+1, y+1))
-			}
-		}
-	}
+	kept := raster.TrimBounds(img.frames[0].Image, tolerance)
 	if kept.Empty() {
 		img.frames[0].Image = stdimage.NewNRGBA(stdimage.Rect(0, 0, 1, 1))
 
@@ -218,10 +205,7 @@ func (img *Image) crop(size stdimage.Point, position Position) *Image {
 	origin := originOf(position, img.Size(), size)
 
 	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA {
-		modified := img.filled(size)
-		draw.Draw(modified, modified.Rect, frame, origin, draw.Src)
-
-		return modified
+		return raster.Cropped(frame, origin, size, color.NRGBA(img.background))
 	})
 }
 
@@ -232,10 +216,7 @@ func (img *Image) scaleTo(size stdimage.Point) *Image {
 	}
 
 	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA {
-		modified := stdimage.NewNRGBA(stdimage.Rectangle{Max: size})
-		draw.CatmullRom.Scale(modified, modified.Rect, frame, frame.Rect, draw.Src, nil)
-
-		return modified
+		return raster.Resized(frame, frame.Rect, size)
 	})
 }
 
@@ -246,22 +227,6 @@ func (img *Image) eachFrame(modify func(frame *stdimage.NRGBA) *stdimage.NRGBA) 
 	}
 
 	return img
-}
-
-// filled returns a frame of size filled with the background color.
-func (img *Image) filled(size stdimage.Point) *stdimage.NRGBA {
-	frame := stdimage.NewNRGBA(stdimage.Rectangle{Max: size})
-	draw.Draw(frame, frame.Rect, stdimage.NewUniform(color.NRGBA(img.background)), stdimage.Point{}, draw.Src)
-
-	return frame
-}
-
-func originOf(position Position, outer, inner stdimage.Point) stdimage.Point {
-	if position == nil {
-		position = Center
-	}
-
-	return position.origin(outer, inner)
 }
 
 func checkOptional(width, height int) error {
@@ -278,83 +243,4 @@ func checkRequired(width, height int) error {
 	}
 
 	return nil
-}
-
-// resized returns size with the sides that aren't 0 replaced.
-func resized(size stdimage.Point, width, height int) stdimage.Point {
-	if width > 0 {
-		size.X = width
-	}
-	if height > 0 {
-		size.Y = height
-	}
-
-	return size
-}
-
-// scaled returns size scaled to width, to height, or to fit within both,
-// keeping its aspect ratio.
-func scaled(size stdimage.Point, width, height int) stdimage.Point {
-	switch {
-	case width > 0 && height > 0:
-		return stdimage.Pt(min(proportionalWidth(size, height), width), min(proportionalHeight(size, width), height))
-	case width > 0:
-		return stdimage.Pt(width, proportionalHeight(size, width))
-	case height > 0:
-		return stdimage.Pt(proportionalWidth(size, height), height)
-	default:
-		return size
-	}
-}
-
-// contained returns the largest size with size's aspect ratio that fits
-// within bounds.
-func contained(size, bounds stdimage.Point) stdimage.Point {
-	result := stdimage.Pt(bounds.X, proportionalHeight(size, bounds.X))
-	if result.Y > bounds.Y {
-		result = stdimage.Pt(proportionalWidth(size, bounds.Y), bounds.Y)
-	}
-
-	return result
-}
-
-// capped returns size with each side no larger than limit's.
-func capped(size, limit stdimage.Point) stdimage.Point {
-	return stdimage.Pt(min(size.X, limit.X), min(size.Y, limit.Y))
-}
-
-func proportionalWidth(size stdimage.Point, height int) int {
-	return max(1, int(math.Round(float64(height)*float64(size.X)/float64(size.Y))))
-}
-
-func proportionalHeight(size stdimage.Point, width int) int {
-	return max(1, int(math.Round(float64(width)*float64(size.Y)/float64(size.X))))
-}
-
-// cornerColor averages the four corners' colors, rounding each corner's
-// channels to the web-safe steps so slight noise doesn't change it.
-func cornerColor(frame *stdimage.NRGBA) color.NRGBA {
-	last := frame.Rect.Size().Sub(stdimage.Pt(1, 1))
-	var sum [4]int
-	for _, point := range []stdimage.Point{{}, {X: last.X}, {Y: last.Y}, last} {
-		c := frame.NRGBAAt(point.X, point.Y)
-		for i, channel := range []uint8{c.R, c.G, c.B} {
-			sum[i] += (int(channel) + 25) / 51 * 51
-		}
-		sum[3] += int(c.A)
-	}
-
-	average := func(total int) uint8 { return uint8((total + 2) / 4) } // #nosec G115 -- an average of bytes.
-
-	return color.NRGBA{R: average(sum[0]), G: average(sum[1]), B: average(sum[2]), A: average(sum[3])}
-}
-
-// distance returns how far apart two colors are in RGBA space.
-func distance(a, b color.NRGBA) float64 {
-	var total float64
-	for _, d := range []int{int(a.R) - int(b.R), int(a.G) - int(b.G), int(a.B) - int(b.B), int(a.A) - int(b.A)} {
-		total += float64(d * d)
-	}
-
-	return math.Sqrt(total)
 }

@@ -1,4 +1,4 @@
-package image
+package raster
 
 import (
 	stdimage "image"
@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// TestTransformTurnsEveryOrientationUpright stores a 3x2 image as a camera
-// would for each Exif orientation and checks that transform restores it.
-func TestTransformTurnsEveryOrientationUpright(t *testing.T) {
+// TestOrientTurnsEveryOrientationUpright stores a 3x2 image as a camera
+// would for each Exif orientation and checks that Orient restores it.
+func TestOrientTurnsEveryOrientationUpright(t *testing.T) {
 	upright := [][]uint8{{1, 2, 3}, {4, 5, 6}}
 	stored := map[int][][]uint8{
 		2: {{3, 2, 1}, {6, 5, 4}},
@@ -28,7 +28,7 @@ func TestTransformTurnsEveryOrientationUpright(t *testing.T) {
 			}
 		}
 
-		got := transform(source, orientation)
+		got := Orient(source, orientation)
 		for y, row := range upright {
 			for x, want := range row {
 				if value := got.NRGBAAt(x, y).R; value != want {

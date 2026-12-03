@@ -6,12 +6,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	stdimage "image"
 	"image/color"
-	"image/color/palette"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"net/http"
 	"os"
 	"time"
 
@@ -20,6 +19,10 @@ import (
 	"golang.org/x/image/tiff"
 
 	"go.laravel.com/storage"
+	"go.laravel.com/web"
+
+	"github.com/WendellAdriel/laravel-go-image/internal/codec"
+	"github.com/WendellAdriel/laravel-go-image/internal/raster"
 )
 
 // defaultQuality is the quality lossy formats encode with unless [Quality]
@@ -169,7 +172,7 @@ func (img *Image) encodeTo(buf *bytes.Buffer, format Format, o options) error {
 	var err error
 	switch format {
 	case JPEG:
-		err = jpeg.Encode(buf, flatten(first, img.background), &jpeg.Options{Quality: o.quality})
+		err = jpeg.Encode(buf, raster.Flatten(first, color.NRGBA(img.background)), &jpeg.Options{Quality: o.quality})
 	case PNG:
 		err = png.Encode(buf, first)
 	case GIF:
@@ -177,7 +180,7 @@ func (img *Image) encodeTo(buf *bytes.Buffer, format Format, o options) error {
 	case WEBP:
 		err = nativewebp.Encode(buf, first, nil)
 	case BMP:
-		err = bmp.Encode(buf, flatten(first, img.background))
+		err = bmp.Encode(buf, raster.Flatten(first, color.NRGBA(img.background)))
 	case TIFF:
 		err = tiff.Encode(buf, first, &tiff.Options{Compression: tiff.Deflate})
 	case AVIF, HEIC:
@@ -191,23 +194,10 @@ func (img *Image) encodeTo(buf *bytes.Buffer, format Format, o options) error {
 }
 
 // gif quantizes every frame to the web-safe palette, keeping transparency.
-// The palette is a 6x6x6 cube, so a color's index is its rounded position.
 func (img *Image) gif() *gif.GIF {
-	colors := append(color.Palette{color.Transparent}, palette.WebSafe...)
 	animation := &gif.GIF{LoopCount: img.loops}
 	for _, frame := range img.frames {
-		paletted := stdimage.NewPaletted(frame.Image.Rect, colors)
-		for y := range frame.Image.Rect.Dy() {
-			for x := range frame.Image.Rect.Dx() {
-				c := frame.Image.NRGBAAt(x, y)
-				if c.A < 128 {
-					continue
-				}
-				index := 1 + (int(c.R)+25)/51*36 + (int(c.G)+25)/51*6 + (int(c.B)+25)/51
-				paletted.SetColorIndex(x, y, uint8(index)) // #nosec G115 -- the palette has 217 colors.
-			}
-		}
-		animation.Image = append(animation.Image, paletted)
+		animation.Image = append(animation.Image, codec.Paletted(frame.Image))
 		animation.Delay = append(animation.Delay, int((frame.Delay+5*time.Millisecond)/(10*time.Millisecond)))
 		animation.Disposal = append(animation.Disposal, gif.DisposalBackground)
 	}
@@ -215,17 +205,22 @@ func (img *Image) gif() *gif.GIF {
 	return animation
 }
 
-// flatten draws source over background for formats without transparency.
-func flatten(source *stdimage.NRGBA, background Color) *stdimage.NRGBA {
-	target := stdimage.NewNRGBA(source.Rect)
-	for i := 0; i < len(source.Pix); i += 4 {
-		alpha := uint32(source.Pix[i+3])
-		for channel, under := range []uint8{background.R, background.G, background.B} {
-			over := uint32(source.Pix[i+channel])
-			target.Pix[i+channel] = uint8((over*alpha + uint32(under)*(255-alpha) + 127) / 255) // #nosec G115 -- a weighted average of bytes.
-		}
-		target.Pix[i+3] = 255
+// Response encodes img and returns it as a 200 OK [*web.Response] with the
+// format's Content-Type. Format "" keeps the format the image was decoded
+// from, or JPEG for an image created in code:
+//
+//	return image.Response(img, image.WEBP, image.Quality(65))
+//
+// When encoding fails, the response renders the error as web.Fail does.
+func Response(img *Image, format Format, opts ...Option) *web.Response {
+	encoded, err := img.Encode(format, opts...)
+	if err != nil {
+		return web.Fail(err)
 	}
 
-	return target
+	return &web.Response{
+		Status: http.StatusOK,
+		Header: http.Header{"Content-Type": {encoded.MediaType()}},
+		Body:   encoded.data,
+	}
 }

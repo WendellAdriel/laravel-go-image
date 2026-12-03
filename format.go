@@ -1,7 +1,6 @@
 package image
 
 import (
-	"bytes"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -96,31 +95,4 @@ func (f Format) Extension() string {
 	}
 
 	return ""
-}
-
-// detect returns the format of data by its leading bytes.
-func detect(data []byte) (Format, bool) {
-	switch {
-	case bytes.HasPrefix(data, []byte{0xff, 0xd8, 0xff}):
-		return JPEG, true
-	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
-		return PNG, true
-	case bytes.HasPrefix(data, []byte("GIF8")):
-		return GIF, true
-	case bytes.HasPrefix(data, []byte("BM")):
-		return BMP, true
-	case bytes.HasPrefix(data, []byte("II*\x00")), bytes.HasPrefix(data, []byte("MM\x00*")):
-		return TIFF, true
-	case len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP":
-		return WEBP, true
-	case len(data) >= 12 && string(data[4:8]) == "ftyp":
-		switch string(data[8:12]) {
-		case "avif", "avis":
-			return AVIF, true
-		case "heic", "heix", "hevc", "heim", "heis", "mif1", "msf1":
-			return HEIC, true
-		}
-	}
-
-	return "", false
 }

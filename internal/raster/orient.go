@@ -1,20 +1,14 @@
-package image
+package raster
 
-import stdimage "image"
+import "image"
 
-// orient turns every frame upright for an Exif orientation from 1 to 8.
-func (img *Image) orient(orientation int) {
+// Orient maps each pixel of source to where an Exif orientation from 2 to 8
+// shows it, turning it upright. Other orientations return source as it is.
+func Orient(source *image.NRGBA, orientation int) *image.NRGBA {
 	if orientation < 2 || orientation > 8 {
-		return
+		return source
 	}
 
-	for i, frame := range img.frames {
-		img.frames[i].Image = transform(frame.Image, orientation)
-	}
-}
-
-// transform maps each pixel of source to where an Exif orientation shows it.
-func transform(source *stdimage.NRGBA, orientation int) *stdimage.NRGBA {
 	w, h := source.Rect.Dx(), source.Rect.Dy()
 	width, height := w, h
 	if orientation >= 5 {
@@ -31,7 +25,7 @@ func transform(source *stdimage.NRGBA, orientation int) *stdimage.NRGBA {
 		8: func(x, y int) (int, int) { return w - 1 - y, x },
 	}[orientation]
 
-	target := stdimage.NewNRGBA(stdimage.Rect(0, 0, width, height))
+	target := image.NewNRGBA(image.Rect(0, 0, width, height))
 	for y := range height {
 		for x := range width {
 			sx, sy := from(x, y)

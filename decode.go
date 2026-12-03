@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	stdimage "image"
-	"image/draw"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
@@ -24,7 +23,9 @@ import (
 	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
+	"github.com/WendellAdriel/laravel-go-image/internal/codec"
 	"github.com/WendellAdriel/laravel-go-image/internal/exif"
+	"github.com/WendellAdriel/laravel-go-image/internal/raster"
 )
 
 // Open reads the image file at path. A missing file returns an error that
@@ -48,7 +49,8 @@ func (m *Manager) Open(path string) (*Image, error) {
 // contents. Data that isn't an image returns an error that matches
 // [ErrDecoder], and AVIF or HEIC data one that matches [ErrNotSupported].
 func (m *Manager) Decode(data []byte) (*Image, error) {
-	format, ok := detect(data)
+	name, ok := codec.Detect(data)
+	format := Format(name)
 	if !ok {
 		return nil, fmt.Errorf("%w: its first bytes match no image format: send a JPEG, PNG, GIF, WebP, BMP, or TIFF file", ErrDecoder)
 	}
@@ -63,7 +65,7 @@ func (m *Manager) Decode(data []byte) (*Image, error) {
 	img.origin.Format = format
 	img.exif = exif.Read(data)
 	if orientation, ok := img.exif["IFD0.Orientation"].(int); ok && m.config.AutoOrientation {
-		img.orient(orientation)
+		img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA { return raster.Orient(frame, orientation) })
 	}
 
 	return img, nil
@@ -135,7 +137,7 @@ func (m *Manager) DataURI(uri string) (*Image, error) {
 
 // FromImage copies a standard library image into an Image.
 func (m *Manager) FromImage(source stdimage.Image) *Image {
-	return m.newImage([]Frame{{Image: toNRGBA(source)}})
+	return m.newImage([]Frame{{Image: raster.ToNRGBA(source)}})
 }
 
 // Canvas returns a transparent image of the given size.
@@ -199,7 +201,7 @@ func decodeFrames(format Format, data []byte, animation bool) ([]Frame, int, err
 		return nil, 0, fmt.Errorf("%w: %s: %w", ErrDecoder, format, err)
 	}
 
-	return []Frame{{Image: toNRGBA(decoded)}}, 0, nil
+	return []Frame{{Image: raster.ToNRGBA(decoded)}}, 0, nil
 }
 
 // decodeGIF draws each frame over what the previous frames left, as a
@@ -221,27 +223,10 @@ func decodeGIF(data []byte, animation bool) ([]Frame, int, error) {
 		return nil, 0, err
 	}
 
-	canvas := stdimage.NewNRGBA(stdimage.Rect(0, 0, decoded.Config.Width, decoded.Config.Height))
-	frames := make([]Frame, 0, len(decoded.Image))
-	for i, paletted := range decoded.Image {
-		var previous *stdimage.NRGBA
-		disposal := disposalOf(decoded, i)
-		if disposal == gif.DisposalPrevious {
-			previous = clone(canvas)
-		}
-
-		draw.Draw(canvas, paletted.Rect, paletted, paletted.Rect.Min, draw.Over)
-		frames = append(frames, Frame{Image: clone(canvas), Delay: time.Duration(decoded.Delay[i]) * 10 * time.Millisecond})
-		if !animation {
-			break
-		}
-
-		switch disposal {
-		case gif.DisposalBackground:
-			draw.Draw(canvas, paletted.Rect, stdimage.Transparent, stdimage.Point{}, draw.Src)
-		case gif.DisposalPrevious:
-			canvas = previous
-		}
+	composited := codec.Composite(decoded, count)
+	frames := make([]Frame, len(composited))
+	for i, frame := range composited {
+		frames[i] = Frame{Image: frame, Delay: time.Duration(decoded.Delay[i]) * 10 * time.Millisecond}
 	}
 
 	return frames, decoded.LoopCount, nil
@@ -253,27 +238,4 @@ func checkSize(width, height, frames int) error {
 	}
 
 	return nil
-}
-
-func disposalOf(decoded *gif.GIF, i int) byte {
-	if i < len(decoded.Disposal) {
-		return decoded.Disposal[i]
-	}
-
-	return gif.DisposalNone
-}
-
-func toNRGBA(source stdimage.Image) *stdimage.NRGBA {
-	bounds := source.Bounds()
-	target := stdimage.NewNRGBA(stdimage.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-	draw.Draw(target, target.Rect, source, bounds.Min, draw.Src)
-
-	return target
-}
-
-func clone(source *stdimage.NRGBA) *stdimage.NRGBA {
-	target := stdimage.NewNRGBA(source.Rect)
-	copy(target.Pix, source.Pix)
-
-	return target
 }

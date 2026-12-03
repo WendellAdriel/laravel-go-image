@@ -4,6 +4,8 @@ import (
 	"fmt"
 	stdimage "image"
 	"strings"
+
+	"github.com/WendellAdriel/laravel-go-image/internal/geometry"
 )
 
 // Alignment names the point of an image that another image or area lines up
@@ -83,24 +85,33 @@ func (a Alignment) origin(outer, inner stdimage.Point) stdimage.Point {
 	return a.anchor(outer).Sub(a.anchor(inner))
 }
 
-// anchor returns the alignment's point on an area of the given size,
-// rounding the middle up as Intervention Image does.
+// anchor returns the alignment's point on an area of the given size.
 func (a Alignment) anchor(size stdimage.Point) stdimage.Point {
-	var point stdimage.Point
+	across, down := geometry.Middle, geometry.Middle
 	switch a {
-	case Top, Center, Bottom:
-		point.X = (size.X + 1) / 2
+	case TopLeft, Left, BottomLeft:
+		across = geometry.Start
 	case TopRight, Right, BottomRight:
-		point.X = size.X
+		across = geometry.End
 	}
 	switch a {
-	case Left, Center, Right:
-		point.Y = (size.Y + 1) / 2
+	case TopLeft, Top, TopRight:
+		down = geometry.Start
 	case BottomLeft, Bottom, BottomRight:
-		point.Y = size.Y
+		down = geometry.End
 	}
 
-	return point
+	return geometry.Anchor(size, across, down)
+}
+
+// originOf returns where an area of size inner starts inside outer at
+// position, treating a nil position as Center.
+func originOf(position Position, outer, inner stdimage.Point) stdimage.Point {
+	if position == nil {
+		position = Center
+	}
+
+	return position.origin(outer, inner)
 }
 
 type offset struct {
