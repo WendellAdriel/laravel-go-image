@@ -13,6 +13,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"os"
+	"time"
 
 	"github.com/HugoSmits86/nativewebp"
 	"golang.org/x/image/bmp"
@@ -190,6 +191,7 @@ func (img *Image) encodeTo(buf *bytes.Buffer, format Format, o options) error {
 }
 
 // gif quantizes every frame to the web-safe palette, keeping transparency.
+// The palette is a 6x6x6 cube, so a color's index is its rounded position.
 func (img *Image) gif() *gif.GIF {
 	colors := append(color.Palette{color.Transparent}, palette.WebSafe...)
 	animation := &gif.GIF{LoopCount: img.loops}
@@ -201,12 +203,12 @@ func (img *Image) gif() *gif.GIF {
 				if c.A < 128 {
 					continue
 				}
-				c.A = 255
-				paletted.SetColorIndex(x, y, uint8(colors[1:].Index(c)+1)) // #nosec G115 -- the palette has 217 colors.
+				index := 1 + (int(c.R)+25)/51*36 + (int(c.G)+25)/51*6 + (int(c.B)+25)/51
+				paletted.SetColorIndex(x, y, uint8(index)) // #nosec G115 -- the palette has 217 colors.
 			}
 		}
 		animation.Image = append(animation.Image, paletted)
-		animation.Delay = append(animation.Delay, int(frame.Delay.Milliseconds()/10))
+		animation.Delay = append(animation.Delay, int((frame.Delay+5*time.Millisecond)/(10*time.Millisecond)))
 		animation.Disposal = append(animation.Disposal, gif.DisposalBackground)
 	}
 
