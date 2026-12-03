@@ -78,7 +78,7 @@ func tiffHeader(data []byte) []byte {
 		marker := data[offset+1]
 		length := int(binary.BigEndian.Uint16(data[offset+2:]))
 		end := offset + 2 + length
-		if end > len(data) || marker == 0xda {
+		if length < 2 || end > len(data) || marker == 0xda {
 			return nil
 		}
 		segment := data[offset+4 : end]
