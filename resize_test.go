@@ -1,6 +1,9 @@
 package image_test
 
 import (
+	stdimage "image"
+	"image/color"
+	"math"
 	"testing"
 
 	image "github.com/WendellAdriel/laravel-go-image"
@@ -89,8 +92,88 @@ func TestCropAndResizeCanvas(t *testing.T) {
 func TestTrimRemovesBordersOfTheCornerColor(t *testing.T) {
 	assertModified(t, open(t, "trim.png").Trim(0), 64, 48, pixel{2, 2, red}, pixel{61, 45, yellow})
 
+	// A 20x20 border of gray 230 around a 4x4 black square: 25 levels on
+	// three channels is a distance of about 43, or 8.5% of 510, and black is
+	// 86.6% away from white, the corners rounded to web-safe steps.
+	source := stdimage.NewNRGBA(stdimage.Rect(0, 0, 20, 20))
+	for i := 0; i < len(source.Pix); i += 4 {
+		copy(source.Pix[i:], []uint8{230, 230, 230, 255})
+	}
+	for y := 8; y < 12; y++ {
+		for x := 8; x < 12; x++ {
+			source.SetNRGBA(x, y, color.NRGBA{A: 255})
+		}
+	}
+	tolerances := map[int]int{0: 20, 8: 20, 9: 4, 86: 4, 87: 1}
+	for tolerance, size := range tolerances {
+		assertModified(t, image.New().FromImage(source).Trim(tolerance), size, size)
+	}
+	assertModified(t, image.New().FromImage(source).Trim(100), 1, 1, pixel{0, 0, image.Color{}})
+
+	if err := open(t, "quadrants.png").Trim(101).Err(); err == nil {
+		t.Fatal("Trim(101) succeeded, want an error")
+	}
+
 	if err := open(t, "animation.gif").Trim(0).Err(); err == nil {
 		t.Fatal("Trim on an animation succeeded, want an error")
+	}
+}
+
+func TestPositionsPlaceTheAreaOnOddSizes(t *testing.T) {
+	// Each pixel of a 7x5 image holds its own coordinates, so the first
+	// pixel of a 4x2 crop tells where the crop started. Centers round up:
+	// 7 and 4 wide put the center at 4 and 2, so it starts at x 2.
+	source := stdimage.NewNRGBA(stdimage.Rect(0, 0, 7, 5))
+	for y := range 5 {
+		for x := range 7 {
+			source.SetNRGBA(x, y, color.NRGBA{R: uint8(x * 30), G: uint8(y * 40), A: 255}) // #nosec G115 -- small coordinates.
+		}
+	}
+	starts := map[image.Position]stdimage.Point{
+		nil:                            {2, 2},
+		image.Alignment(42):            {2, 2},
+		image.TopLeft.Offset(1, 1):     {1, 1},
+		image.Top.Offset(1, 1):         {3, 1},
+		image.TopRight.Offset(1, 1):    {2, 1},
+		image.Left.Offset(1, 1):        {1, 3},
+		image.Center.Offset(1, 1):      {3, 3},
+		image.Right.Offset(1, 1):       {2, 3},
+		image.BottomLeft.Offset(1, 1):  {1, 2},
+		image.Bottom.Offset(1, 1):      {3, 2},
+		image.BottomRight.Offset(1, 1): {2, 2},
+	}
+	for position, start := range starts {
+		got := image.New().FromImage(source).Crop(4, 2, position).ColorAt(0, 0)
+		if want := (image.Color{R: uint8(start.X * 30), G: uint8(start.Y * 40), A: 255}); got != want { // #nosec G115 -- small coordinates.
+			t.Errorf("Crop at %v starts at %v, want pixel %v", position, got, start)
+		}
+	}
+}
+
+func TestCoverKeepsOffsetsInsideTheImage(t *testing.T) {
+	assertModified(t, open(t, "quadrants.png").SetBackground("00f").Cover(20, 20, image.Left.Offset(-30, 0)), 20, 20,
+		pixel{3, 3, red}, pixel{17, 3, green})
+	assertModified(t, open(t, "quadrants.png").Cover(20, 20, image.TopLeft.Offset(1000, 1000)), 20, 20,
+		pixel{3, 3, red}, pixel{16, 16, yellow})
+}
+
+func TestHugeSizesFailInsteadOfAllocating(t *testing.T) {
+	huge := map[string]func(img *image.Image) *image.Image{
+		"resize":          func(img *image.Image) *image.Image { return img.Resize(math.MaxInt, 1) },
+		"resize square":   func(img *image.Image) *image.Image { return img.Resize(1<<31, 1<<31) },
+		"scale":           func(img *image.Image) *image.Image { return img.Scale(math.MaxInt/2, 0) },
+		"scale too big":   func(img *image.Image) *image.Image { return img.Scale(20000, 0) },
+		"cover":           func(img *image.Image) *image.Image { return img.Cover(20000, 20000, image.Center) },
+		"contain":         func(img *image.Image) *image.Image { return img.Contain(20000, 20000, image.Center) },
+		"crop":            func(img *image.Image) *image.Image { return img.Crop(20000, 20000, image.Center) },
+		"canvas relative": func(img *image.Image) *image.Image { return img.ResizeCanvasRelative(math.MaxInt-64, 0, image.Center) },
+	}
+	for name, modify := range huge {
+		t.Run(name, func(t *testing.T) {
+			if err := modify(open(t, "quadrants.png")).Err(); err == nil {
+				t.Fatal("no error, want the size refused")
+			}
+		})
 	}
 }
 
@@ -132,11 +215,18 @@ func TestParseAlignment(t *testing.T) {
 		"center-top":   image.Top,
 		"bottomcenter": image.Bottom,
 		"middle":       image.Center,
+		"Right_Bottom": image.BottomRight,
+		"left-center":  image.Left,
+		"middle right": image.Right,
+		"leftbottom":   image.BottomLeft,
 	}
 	for name, want := range names {
 		if got, err := image.ParseAlignment(name); err != nil || got != want {
 			t.Errorf("ParseAlignment(%q) = %q, %v; want %q", name, got, err, want)
 		}
+	}
+	if got := image.TopRight.String(); got != "top-right" {
+		t.Errorf("TopRight.String() = %q, want top-right", got)
 	}
 	if _, err := image.ParseAlignment("sideways"); err == nil {
 		t.Error("ParseAlignment(sideways) succeeded, want an error")
