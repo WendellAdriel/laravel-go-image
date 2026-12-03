@@ -2,9 +2,10 @@
 //
 //	go run . prepare inputs    # writes photo.jpg, photo.png, logo.png, and font.ttf
 //	go run . run inputs        # prints each operation's median time as JSON
-//	go run . chart go.json php.json ../art
+//	go run . chart 'go-*.json' 'php-*.json' ../art
 //
-// run.sh runs all three steps and the PHP side.
+// chart takes each operation's median across the files a pattern matches.
+// run.sh runs all three steps, three runs of each side.
 package main
 
 import (
@@ -28,7 +29,7 @@ import (
 
 func main() {
 	if len(os.Args) < 3 {
-		fail(fmt.Errorf("usage: go run . prepare|run <inputs> or go run . chart <go.json> <php.json> <dir>"))
+		fail(fmt.Errorf("usage: go run . prepare|run <inputs> or go run . chart <go pattern> <php pattern> <dir>"))
 	}
 
 	var err error
@@ -39,7 +40,7 @@ func main() {
 		err = run(os.Args[2])
 	case "chart":
 		if len(os.Args) < 5 {
-			fail(fmt.Errorf("usage: go run . chart <go.json> <php.json> <dir>"))
+			fail(fmt.Errorf("usage: go run . chart <go pattern> <php pattern> <dir>"))
 		}
 		err = chart(os.Args[2], os.Args[3], os.Args[4])
 	default:

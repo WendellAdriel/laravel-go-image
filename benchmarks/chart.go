@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/gen2brain/webp"
@@ -26,15 +27,15 @@ const (
 	topMargin  = 88
 )
 
-// chart reads the medians run printed for each runtime and writes
-// timings.svg, with both runtimes' times, and speedup.svg, with how many
-// times faster Go is, into dir.
-func chart(goFile, phpFile, dir string) error {
-	goTimes, err := readTimes(goFile)
+// chart reads the medians run printed for each runtime, from every file
+// its pattern matches, and writes timings.svg, with both runtimes' times,
+// and speedup.svg, with how many times faster Go is, into dir.
+func chart(goPattern, phpPattern, dir string) error {
+	goTimes, err := readTimes(goPattern)
 	if err != nil {
 		return err
 	}
-	phpTimes, err := readTimes(phpFile)
+	phpTimes, err := readTimes(phpPattern)
 	if err != nil {
 		return err
 	}
@@ -48,7 +49,7 @@ func chart(goFile, phpFile, dir string) error {
 		}
 	}
 	if len(names) == 0 {
-		return fmt.Errorf("%s and %s share no operations: run both benchmarks first", goFile, phpFile)
+		return fmt.Errorf("%s and %s share no operations: run both benchmarks first", goPattern, phpPattern)
 	}
 
 	if err := os.MkdirAll(dir, 0o750); err != nil { // #nosec G703 -- the caller names the charts directory.
@@ -61,17 +62,41 @@ func chart(goFile, phpFile, dir string) error {
 	return os.WriteFile(filepath.Join(dir, "speedup.svg"), []byte(speedup(names, goTimes, phpTimes)), 0o600) // #nosec G703 -- as above.
 }
 
-func readTimes(file string) (map[string]float64, error) {
-	data, err := os.ReadFile(file) // #nosec G304 G703 -- the caller names the results file.
+// readTimes reads the results files pattern matches and returns each
+// operation's median across them, so one noisy run doesn't skew a chart.
+func readTimes(pattern string) (map[string]float64, error) {
+	files, err := filepath.Glob(pattern)
 	if err != nil {
 		return nil, err
 	}
-	times := map[string]float64{}
-	if err := json.Unmarshal(data, &times); err != nil {
-		return nil, fmt.Errorf("%s: %w", file, err)
+	if len(files) == 0 {
+		return nil, fmt.Errorf("no results file matches %s: run the benchmark first", pattern)
+	}
+	runs := map[string][]float64{}
+	for _, file := range files {
+		data, err := os.ReadFile(file) // #nosec G304 G703 -- the caller names the results files.
+		if err != nil {
+			return nil, err
+		}
+		times := map[string]float64{}
+		if err := json.Unmarshal(data, &times); err != nil {
+			return nil, fmt.Errorf("%s: %w", file, err)
+		}
+		for name, ms := range times {
+			runs[name] = append(runs[name], ms)
+		}
 	}
 
-	return times, nil
+	medians := map[string]float64{}
+	for name, times := range runs {
+		slices.Sort(times)
+		medians[name] = times[len(times)/2]
+		if len(times)%2 == 0 {
+			medians[name] = (times[len(times)/2-1] + times[len(times)/2]) / 2
+		}
+	}
+
+	return medians, nil
 }
 
 // timings draws a Go bar and a PHP bar per operation on one linear scale.
