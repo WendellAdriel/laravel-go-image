@@ -21,9 +21,6 @@ const (
 	Vertical
 )
 
-// gaussian is the 3x3 Gaussian kernel Blur applies once per level.
-var gaussian = [3][3]float64{{1. / 16, 2. / 16, 1. / 16}, {2. / 16, 4. / 16, 2. / 16}, {1. / 16, 2. / 16, 1. / 16}}
-
 // Rotate turns the image clockwise by angle degrees, or counterclockwise for
 // a negative angle. Quarter turns move pixels exactly; other angles grow the
 // image to hold the turned image and fill the corners with the background
@@ -60,16 +57,15 @@ func (img *Image) Rotate(angle float64) *Image {
 	})
 }
 
-// Orient turns the image upright by its Exif orientation. It changes the
-// image once: decoding already orients images unless [Config]
-// AutoOrientation is off, and later calls do nothing.
+// Orient turns the image upright by its Exif orientation and sets
+// IFD0.Orientation to 1, so calling it again changes nothing. Decoding
+// already orients images unless [Config] AutoOrientation is off.
 func (img *Image) Orient() *Image {
-	if img.err != nil || img.oriented {
+	orientation, ok := img.exif["IFD0.Orientation"].(int)
+	if img.err != nil || !ok || orientation == 1 {
 		return img
 	}
-	img.oriented = true
-
-	orientation, _ := img.exif["IFD0.Orientation"].(int)
+	img.exif["IFD0.Orientation"] = 1
 
 	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA { return raster.Orient(frame, orientation) })
 }
@@ -91,10 +87,10 @@ func (img *Image) Flip(direction Direction) *Image {
 }
 
 // Grayscale turns the image's colors into shades of gray by their
-// luminance.
+// luminance, truncated as GD does.
 func (img *Image) Grayscale() *Image {
 	return img.mapColors(func(c color.NRGBA) color.NRGBA {
-		level := raster.Channel(0.299*float64(c.R) + 0.587*float64(c.G) + 0.114*float64(c.B))
+		level := raster.Channel(math.Trunc(0.299*float64(c.R) + 0.587*float64(c.G) + 0.114*float64(c.B)))
 
 		return color.NRGBA{R: level, G: level, B: level, A: c.A}
 	})
@@ -111,7 +107,7 @@ func (img *Image) Invert() *Image {
 // Brightness lightens the image by level percent, from -100, which turns it
 // black, to 100, which turns it white.
 func (img *Image) Brightness(level int) *Image {
-	if err := checkLevel("brightness", level, -100, 100); err != nil {
+	if err := checkLevel("brightness level", level, -100, 100); err != nil {
 		return img.fail(err)
 	}
 	shift := math.Trunc(float64(level) * 2.55)
@@ -122,7 +118,7 @@ func (img *Image) Brightness(level int) *Image {
 // Contrast raises the difference between light and dark by level percent,
 // from -100, which turns the image an even gray, to 100.
 func (img *Image) Contrast(level int) *Image {
-	if err := checkLevel("contrast", level, -100, 100); err != nil {
+	if err := checkLevel("contrast level", level, -100, 100); err != nil {
 		return img.fail(err)
 	}
 	factor := math.Pow((100+float64(level))/100, 2)
@@ -134,7 +130,10 @@ func (img *Image) Contrast(level int) *Image {
 // Gamma corrects the image's gamma: values above 1 lighten its midtones and
 // values below 1 darken them.
 func (img *Image) Gamma(gamma float64) *Image {
-	if !(gamma > 0) || math.IsInf(gamma, 0) {
+	if math.IsNaN(gamma) || math.IsInf(gamma, 0) {
+		return img.fail(fmt.Errorf("image: the gamma %v isn't finite: pass a value such as 0.8 or 1.6", gamma))
+	}
+	if gamma <= 0 {
 		return img.fail(fmt.Errorf("image: the gamma %v isn't positive: pass a value such as 0.8 or 1.6", gamma))
 	}
 
@@ -145,7 +144,7 @@ func (img *Image) Gamma(gamma float64) *Image {
 // percent each.
 func (img *Image) Colorize(red, green, blue int) *Image {
 	for _, level := range []int{red, green, blue} {
-		if err := checkLevel("colorize", level, -100, 100); err != nil {
+		if err := checkLevel("colorize level", level, -100, 100); err != nil {
 			return img.fail(err)
 		}
 	}
@@ -160,22 +159,20 @@ func (img *Image) Colorize(red, green, blue int) *Image {
 // Blur softens the image with a Gaussian blur applied level times, from 0
 // to 100.
 func (img *Image) Blur(level int) *Image {
-	if err := checkLevel("blur", level, 0, 100); err != nil {
+	if err := checkLevel("blur level", level, 0, 100); err != nil {
 		return img.fail(err)
 	}
 
-	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA {
-		for range level {
-			frame = raster.Convolve(frame, gaussian)
-		}
+	if level == 0 {
+		return img
+	}
 
-		return frame
-	})
+	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA { return raster.Blur(frame, level) })
 }
 
 // Sharpen sharpens the image's edges by level, from 0 to 100.
 func (img *Image) Sharpen(level int) *Image {
-	if err := checkLevel("sharpen", level, 0, 100); err != nil {
+	if err := checkLevel("sharpen level", level, 0, 100); err != nil {
 		return img.fail(err)
 	}
 
@@ -193,7 +190,7 @@ func (img *Image) Sharpen(level int) *Image {
 // Pixelate replaces each size by size block of the image, from its top-left
 // corner, with the block's average color.
 func (img *Image) Pixelate(size int) *Image {
-	if err := checkLevel("pixelate", size, 1, math.MaxInt); err != nil {
+	if err := checkLevel("pixelate size", size, 1, math.MaxInt); err != nil {
 		return img.fail(err)
 	}
 
@@ -203,7 +200,7 @@ func (img *Image) Pixelate(size int) *Image {
 // ReduceColors limits each frame to at most limit colors, from 1 to 256,
 // keeping transparency. Frames with fewer colors stay as they are.
 func (img *Image) ReduceColors(limit int) *Image {
-	if err := checkLevel("color", limit, 1, 256); err != nil {
+	if err := checkLevel("color limit", limit, 1, 256); err != nil {
 		return img.fail(err)
 	}
 
@@ -277,13 +274,15 @@ func over(top, bottom color.NRGBA) color.NRGBA {
 	return color.NRGBA{R: blend(top.R, bottom.R), G: blend(top.G, bottom.G), B: blend(top.B, bottom.B), A: raster.Channel(total * 255)}
 }
 
-func checkLevel(name string, level, low, high int) error {
-	if level < low || level > high {
+// checkLevel refuses a value outside low to high, naming it in the error,
+// such as "blur level". A high of math.MaxInt means no upper bound.
+func checkLevel(name string, value, low, high int) error {
+	if value < low || value > high {
 		if high == math.MaxInt {
-			return fmt.Errorf("image: the %s level %d is below %d: pass at least %d", name, level, low, low)
+			return fmt.Errorf("image: the %s %d is below %d: pass at least %d", name, value, low, low)
 		}
 
-		return fmt.Errorf("image: the %s level %d is outside %d to %d: pass a value in that range", name, level, low, high)
+		return fmt.Errorf("image: the %s %d is outside %d to %d: pass a value in that range", name, value, low, high)
 	}
 
 	return nil

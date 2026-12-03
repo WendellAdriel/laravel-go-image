@@ -27,6 +27,13 @@ func TestSliceAnimationKeepsARange(t *testing.T) {
 		t.Fatalf("SliceAnimation(1, 0) kept %d frames, want green and blue", len(rest.Frames()))
 	}
 
+	img := open(t, "animation.gif")
+	before := img.Frames()
+	img.SliceAnimation(1, 1).Invert()
+	if got := image.Color(before[0].Image.NRGBAAt(5, 5)); got != red {
+		t.Fatalf("an earlier Frames() slice changed to %v, want it untouched by the slice", got)
+	}
+
 	one := open(t, "animation.gif").SliceAnimation(2, 5)
 	assertModified(t, one, 10, 10, pixel{5, 5, blue})
 

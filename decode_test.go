@@ -194,8 +194,8 @@ func TestAutoOrientationFollowsExif(t *testing.T) {
 	assertQuadrants(t, oriented)
 
 	exif := oriented.Exif()
-	if exif["IFD0.Make"] != "Laravel" || exif["IFD0.Orientation"] != 6 {
-		t.Fatalf("Exif() = %v, want Make Laravel and Orientation 6", exif)
+	if exif["IFD0.Make"] != "Laravel" || exif["IFD0.Orientation"] != 1 {
+		t.Fatalf("Exif() = %v, want Make Laravel and Orientation 1 once upright", exif)
 	}
 
 	stored, err := image.New(func(cfg *image.Config) { cfg.AutoOrientation = false }).Open("testdata/oriented.jpg")

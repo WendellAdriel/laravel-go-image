@@ -1,6 +1,9 @@
 package image
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // RemoveAnimation keeps only the frame at index, counting from 0, so the
 // image is no longer animated.
@@ -37,7 +40,7 @@ func (img *Image) SliceAnimation(offset, length int) *Image {
 	if length > 0 {
 		end = min(offset+length, end)
 	}
-	img.frames = img.frames[offset:end:end]
+	img.frames = slices.Clone(img.frames[offset:end])
 
 	return img
 }

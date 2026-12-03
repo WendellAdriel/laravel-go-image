@@ -66,7 +66,13 @@ func TestOrientAppliesTheExifOrientationOnce(t *testing.T) {
 		t.Fatalf("width = %d before Orient, want the stored 48", img.Width())
 	}
 
+	if got := img.Exif()["IFD0.Orientation"]; got != 6 {
+		t.Fatalf("orientation = %v before Orient, want the stored 6", got)
+	}
 	assertQuadrants(t, img.Orient())
+	if got := img.Exif()["IFD0.Orientation"]; got != 1 {
+		t.Fatalf("orientation = %v after Orient, want 1", got)
+	}
 	assertQuadrants(t, img.Orient())
 
 	auto, err := image.New().Open("testdata/oriented.jpg")
@@ -114,6 +120,11 @@ func TestBlurSharpenAndPixelate(t *testing.T) {
 	blurred := open(t, "quadrants.png").Blur(1)
 	assertModified(t, blurred, 64, 48, pixel{2, 2, red}, pixel{31, 2, image.Color{R: 191, G: 64, A: 255}})
 	assertModified(t, open(t, "quadrants.png").Blur(0), 64, 48, pixel{31, 2, red})
+	// Ten passes spread the 1-2-1 average into a binomial of 20, so green
+	// reaches 5 columns into the red half with P(X >= 15), about 2%, and
+	// 3 columns with P(X >= 13), about 13%.
+	assertModified(t, open(t, "quadrants.png").Blur(10), 64, 48, pixel{2, 2, red},
+		pixel{27, 2, image.Color{R: 250, G: 5, A: 255}}, pixel{29, 2, image.Color{R: 222, G: 33, A: 255}})
 
 	// Sharpen 10 weighs the neighbors -0.25 at the sides and -0.1 at the
 	// corners, so gray 100 next to gray 150 drops by 0.45 * 50 to 77.
@@ -154,6 +165,25 @@ func TestReduceColorsKeepsAtMostTheLimit(t *testing.T) {
 
 	assertModified(t, open(t, "quadrants.png").ReduceColors(256), 64, 48,
 		pixel{2, 2, red}, pixel{61, 2, green}, pixel{2, 45, blue}, pixel{61, 45, yellow})
+	// 4096 colors from a gradient reduce the same way on every run.
+	gradient := func(x, y int) color.NRGBA {
+		return color.NRGBA{R: uint8(x * 4), G: uint8(y * 4), B: uint8((x + y) * 2), A: 255} // #nosec G115 -- 64 steps of 4.
+	}
+	first := paint(64, 64, gradient).ReduceColors(16)
+	second := paint(64, 64, gradient).ReduceColors(16)
+	reduced := map[image.Color]bool{}
+	for y := range 64 {
+		for x := range 64 {
+			if first.ColorAt(x, y) != second.ColorAt(x, y) {
+				t.Fatalf("ReduceColors(16) differs between runs at %d,%d", x, y)
+			}
+			reduced[first.ColorAt(x, y)] = true
+		}
+	}
+	if len(reduced) > 16 || len(reduced) < 8 {
+		t.Fatalf("ReduceColors(16) left %d colors, want close to 16", len(reduced))
+	}
+
 	transparent := open(t, "transparent.png").ReduceColors(4)
 	assertModified(t, transparent, 20, 10, pixel{3, 5, red}, pixel{16, 5, image.Color{}})
 }

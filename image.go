@@ -19,7 +19,6 @@ type Image struct {
 	origin     Origin
 	exif       map[string]any
 	background Color
-	oriented   bool
 	err        error
 }
 
