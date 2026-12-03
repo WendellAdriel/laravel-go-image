@@ -2,7 +2,10 @@ module github.com/WendellAdriel/laravel-go-image
 
 go 1.27.4
 
-require go.laravel.com v0.1.1
+require (
+	go.laravel.com v0.1.1
+	golang.org/x/image v0.48.0
+)
 
 require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect

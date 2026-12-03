@@ -42,6 +42,16 @@ func ParseColor(value string) (Color, error) {
 	return c, nil
 }
 
+// Hex returns the color as hex without #, such as ff0000, with a fourth
+// alpha byte when the color isn't opaque.
+func (c Color) Hex() string {
+	if c.A == 255 {
+		return fmt.Sprintf("%02x%02x%02x", c.R, c.G, c.B)
+	}
+
+	return fmt.Sprintf("%02x%02x%02x%02x", c.R, c.G, c.B, c.A)
+}
+
 // RGBA returns the alpha-premultiplied red, green, blue, and alpha values.
 func (c Color) RGBA() (r, g, b, a uint32) {
 	return color.NRGBA(c).RGBA()

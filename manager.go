@@ -1,5 +1,3 @@
-// Package image reads, modifies, encodes, and serves images in Laravel for Go
-// applications. It brings Intervention Image to Laravel for Go in pure Go.
 package image
 
 import (
@@ -70,6 +68,17 @@ func (m *Manager) Register(app *laravel.Registrar) error {
 // Config returns the settings the manager applies to images.
 func (m *Manager) Config() Config {
 	return m.config
+}
+
+// background returns the configured background color, or white when it
+// doesn't parse, which Register refuses at startup.
+func (m *Manager) background() Color {
+	c, err := ParseColor(m.config.BackgroundColor)
+	if err != nil {
+		return Color{R: 255, G: 255, B: 255, A: 255}
+	}
+
+	return c
 }
 
 func (m *Manager) apply(cfg Config) Config {
