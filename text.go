@@ -8,12 +8,16 @@ import (
 	"github.com/WendellAdriel/laravel-go-image/internal/typography"
 )
 
+// maxFontSize is the largest font size Text draws, so a size from a request
+// can't make it render glyphs larger than any image.
+const maxFontSize = 4096
+
 // Font describes how [Image.Text] writes text. Its zero value writes 12
 // pixel black Go Regular centered on the point.
 type Font struct {
 	// File is a TrueType or OpenType font file, or "" for Go Regular.
 	File string
-	// Size is the font size in pixels, 12 when left at 0.
+	// Size is the font size in pixels, 12 when left at 0, up to 4096.
 	Size float64
 	// Color is the text color, written as ParseColor reads it, black when
 	// left at "".
@@ -31,9 +35,10 @@ type Font struct {
 }
 
 // Text writes text on every frame, aligning the text block to x and y by
-// the font's Align:
+// the font's Align. Newlines, including \r\n, start new lines. To place
+// text in a corner, align it to that corner:
 //
-//	img.Text("Laravel", 20, 20, image.Font{Size: 32, Color: "fff", Align: image.TopLeft})
+//	img.Text("© Laravel", img.Width()-10, img.Height()-10, image.Font{Size: 14, Color: "fff", Align: image.BottomRight})
 func (img *Image) Text(text string, x, y int, font Font) *Image {
 	if img.err != nil {
 		return img
@@ -43,8 +48,8 @@ func (img *Image) Text(text string, x, y int, font Font) *Image {
 	if size == 0 {
 		size = 12
 	}
-	if !(size > 0) || math.IsInf(size, 0) {
-		return img.fail(fmt.Errorf("image: the font size %v isn't positive: pass a size in pixels, such as 16", font.Size))
+	if !(size > 0) || size > maxFontSize {
+		return img.fail(fmt.Errorf("image: the font size %v is outside 0 to %d: pass a size in pixels, such as 16", font.Size, maxFontSize))
 	}
 	lineHeight := font.LineHeight
 	if lineHeight == 0 {
@@ -77,8 +82,13 @@ func (img *Image) Text(text string, x, y int, font Font) *Image {
 
 	block := typography.Layout(face, text, size*lineHeight, font.Wrap)
 	across, _ := font.Align.places()
-	mask := stdimage.NewAlpha(stdimage.Rectangle{Max: img.Size()})
-	block.Draw(mask, stdimage.Pt(x, y).Sub(font.Align.anchor(block.Size())), across)
+	origin := stdimage.Pt(x, y).Sub(font.Align.anchor(block.Size()))
+	// Glyphs may reach past the block by their bearings, so the mask covers
+	// the block, a font size around it, and nothing outside the image.
+	margin := int(math.Ceil(size))
+	area := stdimage.Rectangle{Min: origin, Max: origin.Add(block.Size())}.Inset(-margin).Intersect(img.Bounds())
+	mask := stdimage.NewAlpha(area)
+	block.Draw(mask, origin, across)
 
 	return img.paint(mask, c)
 }
