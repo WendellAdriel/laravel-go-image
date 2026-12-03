@@ -90,3 +90,15 @@ func proportionalHeight(size image.Point, width int) int {
 func proportional(side float64) int {
 	return int(max(1, min(math.Round(side), math.MaxInt32)))
 }
+
+// Rotated returns the size of the box that holds an area of size turned by
+// degrees, rounding up as GD does. The small margin keeps float error on
+// exact sides from adding a pixel.
+func Rotated(size image.Point, degrees float64) image.Point {
+	sin, cos := math.Sincos(degrees * math.Pi / 180)
+	sin, cos = math.Abs(sin), math.Abs(cos)
+	width := float64(size.X)*cos + float64(size.Y)*sin
+	height := float64(size.X)*sin + float64(size.Y)*cos
+
+	return image.Pt(proportional(math.Ceil(width-1e-9)), proportional(math.Ceil(height-1e-9)))
+}

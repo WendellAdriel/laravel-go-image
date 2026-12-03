@@ -64,8 +64,8 @@ func (m *Manager) Decode(data []byte) (*Image, error) {
 	img.loops = loops
 	img.origin.Format = format
 	img.exif = exif.Read(data)
-	if orientation, ok := img.exif["IFD0.Orientation"].(int); ok && m.config.AutoOrientation {
-		img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA { return raster.Orient(frame, orientation) })
+	if m.config.AutoOrientation {
+		img.Orient()
 	}
 
 	return img, nil

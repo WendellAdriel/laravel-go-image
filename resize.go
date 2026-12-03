@@ -239,8 +239,12 @@ func (img *Image) scaleTo(size stdimage.Point) *Image {
 	})
 }
 
-// eachFrame replaces every frame with what modify returns for it.
+// eachFrame replaces every frame with what modify returns for it, unless
+// the image already failed.
 func (img *Image) eachFrame(modify func(frame *stdimage.NRGBA) *stdimage.NRGBA) *Image {
+	if img.err != nil {
+		return img
+	}
 	for i := range img.frames {
 		img.frames[i].Image = modify(img.frames[i].Image)
 	}
