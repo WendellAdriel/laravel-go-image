@@ -12,7 +12,7 @@ Laravel Go Image covers what intervention/image-laravel and Intervention Image 4
 - Optional arguments become explicit ones. A width or height of `0` stands for PHP's `null`, and the zero `image.Alignment` is `image.Center`.
 - Modifiers return the image and keep the first error, instead of throwing exceptions. See [Errors](errors.md).
 - Shapes are structs passed to `Draw`, instead of factory callbacks.
-- Settings come from the same `IMAGE_*` environment variables, with [configure functions](../getting-started/configuration.md#overriding-settings-in-code) instead of a published config file.
+- The config file's `autoOrientation`, `decodeAnimation`, and `backgroundColor` options come from [environment variables](../getting-started/configuration.md), with configure functions instead of a published config file.
 
 ## Method names
 
@@ -32,20 +32,21 @@ Laravel Go Image covers what intervention/image-laravel and Intervention Image 4
 | `$image->backgroundColor()` | `img.Background()` |
 | `$image->setBackgroundColor('fff')` | `img.SetBackground("fff")` |
 | `$image->encodeUsingFormat(Format::WEBP, quality: 65)` | `img.Encode(image.WEBP, image.Quality(65))` |
+| `$image->encodeUsingPath('photo.webp')` | `img.Encode("photo.webp")` |
 | `$image->save('photo.webp')` | `img.Save("photo.webp")` |
 | `response()->image($image, Format::WEBP, quality: 65)` | `image.Response(img, image.WEBP, image.Quality(65))` |
 
 ## Behavior differences
 
-The package matches Intervention Image with the GD driver, except in these cases, where the GD result is surprising:
+The package matches Intervention Image with the GD driver, except in these cases:
 
 - BMP files blend transparency over the background color. GD writes black.
 - A rectangle covers exactly its width and height. GD fills one more pixel in each direction.
-- Offsets on right and bottom alignments move inward, away from the edge.
+- `Crop` offsets on right and bottom alignments move inward, away from the edge, as they do for `Insert`. Intervention Image adds them to the crop's position.
 - `Trim` tolerance is a percentage of the largest RGBA distance.
-- `Orient` sets the Exif orientation to `1`, so orienting twice changes nothing.
 - Font sizes are capped at 4096 pixels.
 - Polygons that cross themselves fill by the nonzero rule.
+- Images may hold up to 2^26 pixels. See [Size limits](../basics/reading-images.md#size-limits).
 
 ## Missing features
 
@@ -55,3 +56,4 @@ The package has a single pure Go driver, so these Intervention Image features ar
 - AVIF and HEIC, which need C libraries. The manager returns `image.ErrNotSupported`.
 - Writing metadata and color profiles, and the `strip` setting. Go's encoders don't write them.
 - Resolution, colorspace, and color profile methods.
+- `colorsAt`, `setExif`, `setOrigin`, custom modifiers and analyzers through `modify` and `analyze`, and `Fraction` sizes.

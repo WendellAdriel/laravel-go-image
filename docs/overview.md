@@ -19,6 +19,8 @@ You install the package once in your application options. Handlers reach the con
 package avatars
 
 import (
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	image "github.com/WendellAdriel/laravel-go-image"
@@ -28,8 +30,12 @@ type UpdateAvatar struct {
 	Avatar *web.Upload `json:"avatar"`
 }
 
+func (f *UpdateAvatar) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Avatar, rule.Required, rule.Image))
+}
+
 func Show(r *web.Request) *web.Response {
-	form, err := r.Bind[UpdateAvatar]()
+	form, err := r.Validate[UpdateAvatar]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -47,9 +53,9 @@ Every modifier changes the image in place and returns it, so calls chain. When a
 
 ## What it supports
 
-The package decodes JPEG, PNG, GIF, WebP, BMP, and TIFF, and encodes the same formats. It recognizes AVIF and HEIC but returns `image.ErrNotSupported` for them, because no Go implementation exists without cgo.
+The package decodes JPEG, PNG, GIF, WebP, BMP, and TIFF, and encodes the same formats. Images may hold up to 2^26 pixels (about 67 megapixels) across all their frames. It recognizes AVIF and HEIC but returns `image.ErrNotSupported` for them, because no Go implementation exists without cgo.
 
-Images can be resized, cropped, rotated, flipped, trimmed, filtered, and combined. You may also write text, draw shapes, and keep or slice GIF animations. Settings match intervention/image-laravel's `IMAGE_*` environment variables.
+Images can be resized, cropped, rotated, flipped, trimmed, filtered, and combined. You may also write text, draw shapes, and keep or slice GIF animations. Its settings mirror the `autoOrientation`, `decodeAnimation`, and `backgroundColor` options of intervention/image-laravel's config file.
 
 ## Documentation
 

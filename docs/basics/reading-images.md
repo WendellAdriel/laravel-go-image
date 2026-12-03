@@ -1,4 +1,4 @@
-# Reading Images
+# Reading images
 
 - [Introduction](#introduction)
 - [Reading files](#reading-files)
@@ -7,6 +7,7 @@
 - [Reading bytes, streams, and encoded strings](#reading-bytes-streams-and-encoded-strings)
 - [Creating images in code](#creating-images-in-code)
 - [Supported formats](#supported-formats)
+- [Size limits](#size-limits)
 
 ## Introduction
 
@@ -29,15 +30,19 @@ If the file doesn't exist, the error matches `fs.ErrNotExist`. The image remembe
 
 ## Reading uploads
 
-`Upload` reads a `*web.Upload` from a bound or validated form:
+`Upload` reads a `*web.Upload` from a validated form. Make the field required, because `Upload` returns an error for a missing file:
 
 ```go
 type UpdateAvatar struct {
 	Avatar *web.Upload `json:"avatar"`
 }
 
+func (f *UpdateAvatar) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Avatar, rule.Required, rule.Image))
+}
+
 func Update(r *web.Request) *web.Response {
-	form, err := r.Bind[UpdateAvatar]()
+	form, err := r.Validate[UpdateAvatar]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -100,3 +105,9 @@ banner := image.From(r).Canvas(1200, 630).Fill("#0b1118")
 | HEIC | No | No |
 
 The manager recognizes AVIF and HEIC data and returns an error that matches `image.ErrNotSupported`. `web.Fail` answers that error with `415 Unsupported Media Type`.
+
+## Size limits
+
+An image may hold up to 2^26 pixels (67,108,864) across all its frames, such as an 8192x8192 photo or a 100-frame 800x800 animation. The manager checks the size in the file's header before it decodes the pixels, so a small file that claims a huge size can't exhaust memory. A larger image returns an error that matches `image.ErrDecoder`.
+
+Modifiers check the same limit. A modifier that would make the image larger, such as `Resize` or `ResizeCanvas`, sets the image's error instead.

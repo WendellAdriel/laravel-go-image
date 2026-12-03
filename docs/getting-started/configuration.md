@@ -7,7 +7,7 @@
 
 ## Introduction
 
-Laravel Go Image has three settings. They control how the manager decodes images and which color fills new areas. The package reads them from the environment when the application starts, like intervention/image-laravel's `config/image.php`.
+Laravel Go Image has three settings. They control how the manager decodes images and which color fills new areas. The package reads them from the environment when the application starts. They mirror the `options` in intervention/image-laravel's `config/intervention-image.php`, which sets them as fixed values.
 
 The package has a single Go driver, so it has no `driver` setting. Go encoders never write metadata, so it has no `strip` setting either.
 

@@ -25,14 +25,14 @@ image: the blur level 500 is outside 0 to 100: pass a value in that range
 
 ## Sentinel errors
 
-Errors from reading and encoding wrap two sentinel errors, which you may test with `errors.Is`:
+Errors about the image data and formats wrap two sentinel errors, which you may test with `errors.Is`:
 
 | Error | Meaning | Status from `web.Fail` |
 | --- | --- | --- |
 | `image.ErrDecoder` | The data isn't an image the package can decode. | `422 Unprocessable Entity` |
 | `image.ErrNotSupported` | The format or operation isn't supported, such as AVIF or trimming an animation. | `415 Unsupported Media Type` |
 
-`Open` returns an error that matches `fs.ErrNotExist` when the file is missing.
+`Open` returns an error that matches `fs.ErrNotExist` when the file is missing. Other errors, such as a missing upload, a quality outside 0 to 100, or `Save("")` for an image that wasn't opened from a file, wrap neither, so `web.Fail` answers them with `500 Internal Server Error`. Validate user input before it reaches the package.
 
 ```go
 img, err := image.From(r).Upload(form.Avatar)

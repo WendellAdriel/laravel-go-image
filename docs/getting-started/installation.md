@@ -8,7 +8,7 @@
 
 ## Requirements
 
-Laravel Go Image requires Go 1.27.4 or higher and Laravel for Go 0.1.1 or higher. It needs no C compiler and no system libraries.
+Laravel Go Image requires Go 1.27.4 or higher and Laravel for Go 0.1.1 or higher. It needs no C compiler. The system's libwebp is optional and makes [WebP encoding](#webp-encoding) faster.
 
 ## Installing the package
 
@@ -60,7 +60,7 @@ return img.Scale(800, 0).Save("cat-small.webp")
 
 ## WebP encoding
 
-The package encodes WebP with [gen2brain/webp](https://github.com/gen2brain/webp), which runs libwebp without cgo. At startup, it looks for the system's libwebp and libwebpdemux libraries. When it finds them, it encoded a 1920x1080 photo in about 50 ms on the [benchmark](../reference/performance.md) machine. Otherwise, it runs libwebp compiled to WebAssembly, which took about 230 to 265 ms for the same photo.
+The package encodes WebP with [gen2brain/webp](https://github.com/gen2brain/webp), which runs libwebp without cgo. At startup, it looks for the system's libwebp and libwebpdemux libraries. When it finds them, it encoded a 1920x1080 test image in about 50 ms on the [benchmark](../reference/performance.md) machine. Otherwise, it runs libwebp compiled to WebAssembly, which took about 230 to 265 ms for the same image.
 
 You may install the libraries with your system's package manager:
 
@@ -72,13 +72,10 @@ apt install libwebp-dev
 brew install webp
 ```
 
-> [!NOTE]
-> On Linux, the system libraries load only into a dynamically linked binary. A binary built with `CGO_ENABLED=0` is static, so it always uses the WebAssembly build.
-
-To always use the WebAssembly build, such as for a binary that must not depend on system libraries, build with the `nodynamic` tag:
+The library that loads libwebp links the binary dynamically, even with `CGO_ENABLED=0`. To build a static binary, such as for a `FROM scratch` container, turn off cgo and add the `nodynamic` tag. That binary always uses the WebAssembly build:
 
 ```shell
-go build -tags nodynamic .
+CGO_ENABLED=0 go build -tags nodynamic .
 ```
 
 ## Next steps

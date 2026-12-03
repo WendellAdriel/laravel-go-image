@@ -47,7 +47,7 @@ These results come from a Linux machine with 2 CPUs, Go 1.27.4, PHP 8.4.28, and 
 
 ## What the benchmark measures
 
-Both sides read the same inputs: a 1920x1080 photo as JPEG and PNG, a 200x100 translucent logo, and the Go Regular font. Each operation runs once to warm up, then repeats for at least 5 runs and up to 50 runs or one second. The tables show the median time of each operation.
+Both sides read the same inputs: a generated 1920x1080 test image with smooth gradients and noise, saved as JPEG and PNG, a 200x100 translucent logo, and the Go Regular font. Each operation runs once to warm up, then repeats for at least 5 runs and up to 50 runs or one second. The tables show the median time of each operation.
 
 Every operation except the decode and thumbnail ones starts from a copy of an already decoded photo, so it doesn't measure decoding. The PHP side copies the decoded image with `clone`, and the Go side with `Clone`.
 

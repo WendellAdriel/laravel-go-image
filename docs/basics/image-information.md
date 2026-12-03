@@ -1,4 +1,4 @@
-# Image Information
+# Image information
 
 - [Size](#size)
 - [Colors](#colors)

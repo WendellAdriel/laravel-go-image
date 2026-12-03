@@ -8,7 +8,7 @@
 
 ## Introduction
 
-The manager keeps every frame of an animated GIF, unless you turn off [`IMAGE_DECODE_ANIMATION`](../getting-started/configuration.md). Every modifier applies to every frame, so resizing or watermarking an animation works the same as for a still image:
+The manager keeps every frame of an animated GIF, unless you turn off [`IMAGE_DECODE_ANIMATION`](../getting-started/configuration.md). Modifiers apply to every frame, so resizing or watermarking an animation works the same as for a still image. `Trim` is the exception and refuses animations. `Insert` draws the inserted image's first frame on every frame:
 
 ```go
 img, err := image.From(r).Open("resources/images/loading.gif")

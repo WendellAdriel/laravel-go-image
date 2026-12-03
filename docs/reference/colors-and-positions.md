@@ -1,4 +1,4 @@
-# Colors and Positions
+# Colors and positions
 
 - [Colors](#colors)
 - [Positions](#positions)

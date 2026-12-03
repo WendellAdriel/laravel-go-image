@@ -1,4 +1,4 @@
-# Resizing and Cropping
+# Resizing and cropping
 
 - [Introduction](#introduction)
 - [Resizing](#resizing)
@@ -13,7 +13,7 @@
 
 Resizing methods change the image in place and return it, so you may chain them with other modifiers. Methods that place the image take a [position](../reference/colors-and-positions.md#positions), such as `image.Center` or `image.BottomRight.Offset(10, 10)`.
 
-Each method that grows an image has a `Down` variant that never makes the image larger than it is. Use the `Down` variants for user uploads, where upscaling only adds blur and bytes.
+`Resize`, `Scale`, `Cover`, and `Contain` have `Down` variants that never make the image larger than it is. Use the `Down` variants for user uploads, where upscaling only adds blur and bytes.
 
 ## Resizing
 

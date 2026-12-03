@@ -1,4 +1,4 @@
-# Inserting, Drawing, and Text
+# Inserting, drawing, and text
 
 - [Inserting images](#inserting-images)
 - [Drawing shapes](#drawing-shapes)
@@ -79,7 +79,7 @@ image.Polygon{
 }
 ```
 
-A `Bezier` is a curve through its control points. Three points draw a quadratic curve and four draw a cubic one. Its border draws the curve, and its background fills the area between the curve and the line that joins its ends:
+A `Bezier` is a curve from its first point to its last, pulled toward the points between them. Three points draw a quadratic curve and four draw a cubic one. Its border draws the curve, and its background fills the area between the curve and the line that joins its ends:
 
 ```go
 image.Bezier{

@@ -1,4 +1,4 @@
-# Encoding and Responses
+# Encoding and responses
 
 - [Introduction](#introduction)
 - [Responding with an image](#responding-with-an-image)

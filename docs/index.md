@@ -31,5 +31,5 @@ features:
   - title: Faster than PHP
     details: Measured against Intervention Image with GD, it runs 23 of 27 operations faster, up to 30 times faster.
   - title: Familiar settings
-    details: The same environment variables as intervention/image-laravel, such as IMAGE_BACKGROUND_COLOR, with typed Go overrides.
+    details: The options of intervention/image-laravel's config file, read from IMAGE_ environment variables, with typed Go overrides.
 ---

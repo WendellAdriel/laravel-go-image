@@ -9,7 +9,6 @@ export default defineConfig({
   description,
   base,
   cleanUrls: true,
-  lastUpdated: true,
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo.svg` }],
     ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
