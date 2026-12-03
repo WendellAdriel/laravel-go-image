@@ -8,7 +8,6 @@ import (
 	"fmt"
 	stdimage "image"
 	"image/gif"
-	"image/jpeg"
 	"image/png"
 	"io"
 	"net/url"
@@ -25,6 +24,7 @@ import (
 
 	"github.com/WendellAdriel/laravel-go-image/internal/codec"
 	"github.com/WendellAdriel/laravel-go-image/internal/exif"
+	"github.com/WendellAdriel/laravel-go-image/internal/jpeg"
 	"github.com/WendellAdriel/laravel-go-image/internal/raster"
 )
 

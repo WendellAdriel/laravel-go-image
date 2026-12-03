@@ -12,6 +12,10 @@ linters:
     - ineffassign
     - unused
     - gosec
+  exclusions:
+    paths:
+      # A fork of the standard library's image/jpeg, kept close to upstream.
+      - internal/jpeg
 
 formatters:
   enable:
