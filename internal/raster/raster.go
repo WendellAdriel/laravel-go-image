@@ -10,15 +10,6 @@ import (
 	"golang.org/x/image/draw"
 )
 
-// ToNRGBA copies source into a new NRGBA frame whose bounds start at 0, 0.
-func ToNRGBA(source image.Image) *image.NRGBA {
-	bounds := source.Bounds()
-	target := image.NewNRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-	draw.Draw(target, target.Rect, source, bounds.Min, draw.Src)
-
-	return target
-}
-
 // Clone copies source.
 func Clone(source *image.NRGBA) *image.NRGBA {
 	target := image.NewNRGBA(source.Rect)
