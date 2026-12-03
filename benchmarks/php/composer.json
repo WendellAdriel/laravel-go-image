@@ -1,0 +1,11 @@
+{
+    "name": "wendelladriel/laravel-go-image-benchmarks",
+    "description": "Times Intervention Image with GD for comparison with laravel-go-image.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "ext-gd": "*",
+        "intervention/image": "^4.0"
+    }
+}

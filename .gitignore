@@ -3,3 +3,4 @@
 /.amp/in/
 /demos/
 /.amp/services.yaml
+/benchmarks/php/vendor/
