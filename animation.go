@@ -11,13 +11,13 @@ func (img *Image) RemoveAnimation(index int) *Image {
 	if img.err != nil {
 		return img
 	}
-	if index < 0 || index >= len(img.frames) {
-		return img.fail(fmt.Errorf("image: there's no frame %d in %d frame(s): pass an index from 0 to %d", index, len(img.frames), len(img.frames)-1))
+	if index < 0 || index >= len(img.frames()) {
+		return img.fail(fmt.Errorf("image: there's no frame %d in %d frame(s): pass an index from 0 to %d", index, len(img.frames()), len(img.frames())-1))
 	}
 
-	frame := img.frames[index]
+	frame := img.frames()[index]
 	frame.Delay = 0
-	img.frames = []Frame{frame}
+	img.rendered = []Frame{frame}
 
 	return img
 }
@@ -29,18 +29,18 @@ func (img *Image) SliceAnimation(offset, length int) *Image {
 	if img.err != nil {
 		return img
 	}
-	if offset < 0 || offset >= len(img.frames) {
-		return img.fail(fmt.Errorf("image: there's no frame %d in %d frame(s): pass an offset from 0 to %d", offset, len(img.frames), len(img.frames)-1))
+	if offset < 0 || offset >= len(img.frames()) {
+		return img.fail(fmt.Errorf("image: there's no frame %d in %d frame(s): pass an offset from 0 to %d", offset, len(img.frames()), len(img.frames())-1))
 	}
 	if length < 0 {
 		return img.fail(fmt.Errorf("image: the slice length %d is negative: pass 0 for every frame from the offset, or a count", length))
 	}
 
-	end := len(img.frames)
+	end := len(img.frames())
 	if length > 0 {
 		end = min(offset+length, end)
 	}
-	img.frames = slices.Clone(img.frames[offset:end])
+	img.rendered = slices.Clone(img.frames()[offset:end])
 
 	return img
 }

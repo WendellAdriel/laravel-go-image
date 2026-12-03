@@ -167,7 +167,7 @@ func (img *Image) targetFormat(format Format) (Format, error) {
 }
 
 func (img *Image) encodeTo(buf *bytes.Buffer, format Format, o options) error {
-	first := img.frames[0].Image
+	first := img.frames()[0].Image
 
 	var err error
 	switch format {
@@ -196,7 +196,7 @@ func (img *Image) encodeTo(buf *bytes.Buffer, format Format, o options) error {
 // gif quantizes every frame to the web-safe palette, keeping transparency.
 func (img *Image) gif() *gif.GIF {
 	animation := &gif.GIF{LoopCount: img.loops}
-	for _, frame := range img.frames {
+	for _, frame := range img.frames() {
 		animation.Image = append(animation.Image, codec.Paletted(frame.Image))
 		animation.Delay = append(animation.Delay, int((frame.Delay+5*time.Millisecond)/(10*time.Millisecond)))
 		animation.Disposal = append(animation.Disposal, gif.DisposalBackground)

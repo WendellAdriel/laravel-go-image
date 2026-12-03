@@ -17,7 +17,11 @@ import (
 // implements the standard library's image.Image with its first frame. Get
 // images from a [Manager]; the zero Image has no pixels and isn't usable.
 type Image struct {
-	frames     []Frame
+	// rendered holds the frames' pixels. A JPEG keeps it empty and holds
+	// its coefficients in pending until the pixels are needed, so the
+	// first downscale can render it at a fraction of its size.
+	rendered   []Frame
+	pending    *pendingJPEG
 	loops      int
 	origin     Origin
 	exif       map[string]any
@@ -47,17 +51,21 @@ func (img *Image) Err() error {
 
 // Width returns the image's width in pixels.
 func (img *Image) Width() int {
-	return img.frames[0].Image.Rect.Dx()
+	return img.Size().X
 }
 
 // Height returns the image's height in pixels.
 func (img *Image) Height() int {
-	return img.frames[0].Image.Rect.Dy()
+	return img.Size().Y
 }
 
 // Size returns the image's width and height.
 func (img *Image) Size() stdimage.Point {
-	return stdimage.Pt(img.Width(), img.Height())
+	if img.pending != nil {
+		return img.pending.size(1)
+	}
+
+	return img.rendered[0].Image.Rect.Size()
 }
 
 // Origin returns where the image was decoded from.
@@ -75,17 +83,64 @@ func (img *Image) Exif() map[string]any {
 // ColorAt returns the color of the first frame's pixel at x and y, or
 // transparent outside the image.
 func (img *Image) ColorAt(x, y int) Color {
-	return Color(img.frames[0].Image.NRGBAAt(x, y))
+	return Color(img.frames()[0].Image.NRGBAAt(x, y))
 }
 
 // Frames returns the image's frames. Changing their pixels changes the image.
 func (img *Image) Frames() []Frame {
-	return img.frames
+	return img.frames()
 }
 
 // IsAnimated reports whether the image has more than one frame.
 func (img *Image) IsAnimated() bool {
-	return len(img.frames) > 1
+	return img.frameCount() > 1
+}
+
+// frameCount returns how many frames the image has, without rendering it.
+func (img *Image) frameCount() int {
+	if img.pending != nil {
+		return 1
+	}
+
+	return len(img.rendered)
+}
+
+// frames returns the image's frames, rendering a pending JPEG at its full
+// size first.
+func (img *Image) frames() []Frame {
+	img.render(1)
+
+	return img.rendered
+}
+
+// renderFor renders a pending JPEG at the smallest scale at which the area
+// of size area, in full size pixels, still holds at least need pixels.
+func (img *Image) renderFor(area, need stdimage.Point) {
+	img.render(img.scaleFor(area, need))
+}
+
+// scaleFor returns the smallest scale, 1, 2, 4, or 8, at which the area of
+// size area, in full size pixels, still holds at least need pixels, or 1
+// for an image that isn't a pending JPEG.
+func (img *Image) scaleFor(area, need stdimage.Point) int {
+	if img.pending == nil {
+		return 1
+	}
+	scale := 8
+	for scale > 1 && (need.X <= 0 || need.Y <= 0 || area.X/scale < need.X || area.Y/scale < need.Y) {
+		scale /= 2
+	}
+
+	return scale
+}
+
+// render turns a pending JPEG into pixels at 1/scale of its size.
+func (img *Image) render(scale int) {
+	if img.pending == nil {
+		return
+	}
+	img.rendered = []Frame{{Image: img.pending.render(scale)}}
+	img.pending = nil
 }
 
 // Loops returns how often an animation repeats, as image/gif's LoopCount
@@ -119,21 +174,21 @@ func (img *Image) ColorModel() color.Model {
 
 // Bounds returns the image's first frame's bounds.
 func (img *Image) Bounds() stdimage.Rectangle {
-	return img.frames[0].Image.Rect
+	return stdimage.Rectangle{Max: img.Size()}
 }
 
 // At returns the color of the first frame's pixel at x and y.
 func (img *Image) At(x, y int) color.Color {
-	return img.frames[0].Image.NRGBAAt(x, y)
+	return img.frames()[0].Image.NRGBAAt(x, y)
 }
 
 // Clone returns a copy of the image that changes independently of it, with
 // its frames, Exif tags, background, and error.
 func (img *Image) Clone() *Image {
 	clone := *img
-	clone.frames = make([]Frame, len(img.frames))
-	for i, frame := range img.frames {
-		clone.frames[i] = Frame{Image: raster.Clone(frame.Image), Delay: frame.Delay}
+	clone.rendered = make([]Frame, len(img.rendered))
+	for i, frame := range img.rendered {
+		clone.rendered[i] = Frame{Image: raster.Clone(frame.Image), Delay: frame.Delay}
 	}
 	clone.exif = maps.Clone(img.exif)
 

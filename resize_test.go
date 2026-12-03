@@ -232,3 +232,71 @@ func TestParseAlignment(t *testing.T) {
 		t.Error("ParseAlignment(sideways) succeeded, want an error")
 	}
 }
+
+// TestJPEGDownscalesMatchFullDecoding runs each downscale on a JPEG, which
+// renders it smaller, and on the same JPEG rendered at full size first,
+// and checks the results are the same size and close in color.
+func TestJPEGDownscalesMatchFullDecoding(t *testing.T) {
+	source := stdimage.NewNRGBA(stdimage.Rect(0, 0, 641, 359))
+	for y := range 359 {
+		for x := range 641 {
+			source.SetNRGBA(x, y, color.NRGBA{R: uint8(x * 255 / 640), G: uint8(y * 255 / 358), B: uint8(128 + 100*math.Sin(float64(x+y)/40)), A: 255})
+		}
+	}
+	encoded, err := image.New().FromImage(source).Encode(image.JPEG, image.Quality(90))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	modifiers := map[string]func(img *image.Image) *image.Image{
+		"scale":       func(img *image.Image) *image.Image { return img.Scale(100, 0) },
+		"resize-down": func(img *image.Image) *image.Image { return img.ResizeDown(150, 80) },
+		"cover":       func(img *image.Image) *image.Image { return img.Cover(70, 90, image.Center) },
+		"cover-right": func(img *image.Image) *image.Image { return img.Cover(40, 40, image.Right) },
+		"cover-down":  func(img *image.Image) *image.Image { return img.CoverDown(300, 300, image.TopLeft) },
+		"contain":     func(img *image.Image) *image.Image { return img.Contain(90, 90, image.Bottom) },
+	}
+	for name, modify := range modifiers {
+		lazy, err := image.New().Decode(encoded.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		full, err := image.New().Decode(encoded.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = full.Frames()
+
+		got, want := modify(lazy), modify(full)
+		if got.Size() != want.Size() {
+			t.Fatalf("%s: size = %v, want %v", name, got.Size(), want.Size())
+		}
+		for y := 0; y < want.Height(); y += 3 {
+			for x := 0; x < want.Width(); x += 3 {
+				assertNear(t, name, got.ColorAt(x, y), want.ColorAt(x, y), 10)
+			}
+		}
+	}
+
+	oriented := open(t, "oriented.jpg")
+	full := open(t, "oriented.jpg")
+	_ = full.Frames()
+	if got, want := oriented.Cover(12, 16, image.Center), full.Cover(12, 16, image.Center); got.Size() != want.Size() {
+		t.Fatalf("oriented cover size = %v, want %v", got.Size(), want.Size())
+	} else {
+		for y := range 16 {
+			for x := range 12 {
+				assertNear(t, "oriented", got.ColorAt(x, y), want.ColorAt(x, y), 24)
+			}
+		}
+	}
+}
+
+func assertNear(t testing.TB, name string, got, want image.Color, tolerance int) {
+	t.Helper()
+	for _, pair := range [][2]uint8{{got.R, want.R}, {got.G, want.G}, {got.B, want.B}, {got.A, want.A}} {
+		if diff := int(pair[0]) - int(pair[1]); diff < -tolerance || diff > tolerance {
+			t.Fatalf("%s: color %v, want about %v", name, got, want)
+		}
+	}
+}

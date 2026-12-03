@@ -84,6 +84,16 @@ func (img *Image) cover(width, height int, position Position, down bool) *Image 
 	}
 
 	target := stdimage.Pt(width, height)
+	scale := 1
+	if _, plain := position.(Alignment); plain || position == nil {
+		// Offsets are in full size pixels, so only a plain alignment may
+		// crop from a JPEG rendered smaller.
+		need := target
+		if down {
+			need = geometry.Capped(target, geometry.Contained(target, img.Size()))
+		}
+		scale = img.scaleFor(geometry.Contained(target, img.Size()), need)
+	}
 	crop := geometry.Contained(target, img.Size())
 	origin := originOf(position, img.Size(), crop)
 	limit := img.Size().Sub(crop)
@@ -95,6 +105,21 @@ func (img *Image) cover(width, height int, position Position, down bool) *Image 
 	if err := img.checkPixels(target); err != nil {
 		return img.fail(err)
 	}
+	if scale > 1 {
+		// Find the same area in the image rendered at 1/scale.
+		bounds := stdimage.Rectangle{Max: img.pending.size(scale)}
+		area = stdimage.Rect(
+			(area.Min.X+scale/2)/scale, (area.Min.Y+scale/2)/scale,
+			(area.Max.X+scale/2)/scale, (area.Max.Y+scale/2)/scale,
+		).Intersect(bounds)
+	}
+	if img.pending != nil && img.pending.orientation <= 1 {
+		// Render only the area the cover keeps.
+		img.rendered = []Frame{{Image: img.pending.coefficients.Render(scale, area)}}
+		img.pending = nil
+		area = img.rendered[0].Image.Rect
+	}
+	img.render(scale)
 
 	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA {
 		return raster.Resized(frame, area, target)
@@ -127,6 +152,11 @@ func (img *Image) contain(width, height int, position Position, down bool) *Imag
 		return img.fail(err)
 	}
 	inner := geometry.Contained(img.Size(), canvas)
+	if down {
+		inner = geometry.Capped(inner, img.Size())
+	}
+	img.renderFor(img.Size(), inner)
+	inner = geometry.Contained(img.Size(), canvas)
 	if down {
 		inner = geometry.Capped(inner, img.Size())
 	}
@@ -202,9 +232,9 @@ func (img *Image) Trim(tolerance int) *Image {
 		return img.fail(fmt.Errorf("%w: trimming an animation: trim a single frame image instead", ErrNotSupported))
 	}
 
-	kept := raster.TrimBounds(img.frames[0].Image, tolerance)
+	kept := raster.TrimBounds(img.frames()[0].Image, tolerance)
 	if kept.Empty() {
-		img.frames[0].Image = stdimage.NewNRGBA(stdimage.Rect(0, 0, 1, 1))
+		img.frames()[0].Image = stdimage.NewNRGBA(stdimage.Rect(0, 0, 1, 1))
 
 		return img
 	}
@@ -233,6 +263,10 @@ func (img *Image) scaleTo(size stdimage.Point) *Image {
 	if err := img.checkPixels(size); err != nil {
 		return img.fail(err)
 	}
+	img.renderFor(img.Size(), size)
+	if size == img.Size() {
+		return img
+	}
 
 	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA {
 		return raster.Resized(frame, frame.Rect, size)
@@ -245,8 +279,8 @@ func (img *Image) eachFrame(modify func(frame *stdimage.NRGBA) *stdimage.NRGBA) 
 	if img.err != nil {
 		return img
 	}
-	for i := range img.frames {
-		img.frames[i].Image = modify(img.frames[i].Image)
+	for i := range img.frames() {
+		img.frames()[i].Image = modify(img.frames()[i].Image)
 	}
 
 	return img
@@ -255,8 +289,8 @@ func (img *Image) eachFrame(modify func(frame *stdimage.NRGBA) *stdimage.NRGBA) 
 // checkPixels refuses a size whose frames together would hold more pixels
 // than decoding allows, so a modifier can't exhaust memory.
 func (img *Image) checkPixels(size stdimage.Point) error {
-	if size.X > maxPixels || size.Y > maxPixels || int64(size.X)*int64(size.Y)*int64(len(img.frames)) > maxPixels {
-		return fmt.Errorf("image: %dx%d with %d frame(s) is more than %d pixels: pass a smaller size", size.X, size.Y, len(img.frames), maxPixels)
+	if size.X > maxPixels || size.Y > maxPixels || int64(size.X)*int64(size.Y)*int64(img.frameCount()) > maxPixels {
+		return fmt.Errorf("image: %dx%d with %d frame(s) is more than %d pixels: pass a smaller size", size.X, size.Y, img.frameCount(), maxPixels)
 	}
 
 	return nil

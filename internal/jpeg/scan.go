@@ -13,6 +13,10 @@ import (
 
 // makeImg allocates and initializes the destination image.
 func (d *decoder) makeImg(mxx, myy int) {
+	if d.nComp == 1 && d.lazy {
+		d.renderable = true
+		return
+	}
 	if d.nComp == 1 {
 		m := image.NewGray(image.Rect(0, 0, 8*mxx, 8*myy))
 		d.img1 = m.SubImage(image.Rect(0, 0, d.width, d.height)).(*image.Gray)
@@ -47,6 +51,11 @@ func (d *decoder) makeImg(mxx, myy int) {
 		default:
 			d.flex = true
 		}
+	}
+
+	if d.lazy && d.nComp == 3 && !d.flex && !d.isRGB() {
+		d.renderable = true
+		return
 	}
 
 	m := image.NewYCbCr(image.Rect(0, 0, 8*d.maxH*mxx, 8*d.maxV*myy), subsampleRatio)
@@ -156,7 +165,7 @@ func (d *decoder) processSOS(n int) error {
 	// For flex mode, Y may not have the maximum factors.
 	mxx := (d.width + 8*d.maxH - 1) / (8 * d.maxH)
 	myy := (d.height + 8*d.maxV - 1) / (8 * d.maxV)
-	if d.img1 == nil && d.img3 == nil {
+	if d.img1 == nil && d.img3 == nil && !d.renderable {
 		d.makeImg(mxx, myy)
 	}
 	// Unlike the standard library, baseline images also keep their

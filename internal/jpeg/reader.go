@@ -152,6 +152,8 @@ type decoder struct {
 	comp       [maxComponents]component
 	progCoeffs [maxComponents][]block // Saved state between progressive-mode scans.
 	keepCoeffs bool                   // Whether scans save coefficients for a parallel inverse DCT.
+	lazy       bool                   // Whether DecodeLazy may keep the coefficients instead of pixels.
+	renderable bool                   // Whether Coefficients.Render can render the image.
 	huff       [maxTc + 1][maxTh + 1]huffman
 	quant      [maxTq + 1]block // Quantization tables, in zig-zag order.
 	tmp        [2 * blockSize]byte
@@ -610,7 +612,7 @@ func (d *decoder) decode(r io.Reader, configOnly bool) (image.Image, error) {
 		case sof0Marker, sof1Marker, sof2Marker:
 			d.baseline = marker == sof0Marker
 			d.progressive = marker == sof2Marker
-			d.keepCoeffs = d.progressive || runtime.GOMAXPROCS(0) > 1
+			d.keepCoeffs = d.lazy || d.progressive || runtime.GOMAXPROCS(0) > 1
 			err = d.processSOF(n)
 			if configOnly && d.jfif {
 				return nil, err
@@ -656,6 +658,9 @@ func (d *decoder) decode(r io.Reader, configOnly bool) (image.Image, error) {
 		}
 	}
 
+	if d.renderable {
+		return nil, nil
+	}
 	if err := d.reconstructProgressiveImage(); err != nil {
 		return nil, err
 	}

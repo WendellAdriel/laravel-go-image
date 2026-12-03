@@ -66,6 +66,11 @@ func (img *Image) Orient() *Image {
 		return img
 	}
 	img.exif["IFD0.Orientation"] = 1
+	if img.pending != nil {
+		img.pending.orient(orientation)
+
+		return img
+	}
 
 	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA { return raster.Orient(frame, orientation) })
 }

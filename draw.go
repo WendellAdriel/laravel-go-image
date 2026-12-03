@@ -160,7 +160,7 @@ func (img *Image) InsertWithOpacity(source *Image, position Position, opacity in
 		return img.fail(err)
 	}
 
-	stamp := raster.Clone(source.frames[0].Image)
+	stamp := raster.Clone(source.frames()[0].Image)
 	at := originOf(position, img.Size(), stamp.Rect.Size())
 
 	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA {

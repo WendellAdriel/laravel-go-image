@@ -129,6 +129,20 @@ type inputs struct {
 	fontFile string
 }
 
+// decode decodes a file and reads its pixels, since a JPEG renders its
+// pixels only when they are first needed and GD decodes them right away.
+func decode(file func(in inputs) []byte) func(in inputs) error {
+	return func(in inputs) error {
+		img, err := in.manager.Decode(file(in))
+		if err != nil {
+			return err
+		}
+		_ = img.Frames()
+
+		return nil
+	}
+}
+
 func modify(change func(img *image.Image, in inputs) *image.Image) func(in inputs) error {
 	return func(in inputs) error { return change(in.photo.Clone(), in).Err() }
 }
@@ -144,8 +158,8 @@ func encode(format image.Format) func(in inputs) error {
 // operations lists what both runtimes time, in chart order. php/bench.php
 // keeps the same names.
 var operations = []operation{
-	{"decode JPEG", func(in inputs) error { _, err := in.manager.Decode(in.jpeg); return err }},
-	{"decode PNG", func(in inputs) error { _, err := in.manager.Decode(in.png); return err }},
+	{"decode JPEG", decode(func(in inputs) []byte { return in.jpeg })},
+	{"decode PNG", decode(func(in inputs) []byte { return in.png })},
 	{"encode JPEG", encode(image.JPEG)},
 	{"encode PNG", encode(image.PNG)},
 	{"encode WebP", encode(image.WEBP)},

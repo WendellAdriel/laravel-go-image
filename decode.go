@@ -55,12 +55,13 @@ func (m *Manager) Decode(data []byte) (*Image, error) {
 		return nil, fmt.Errorf("%w: its first bytes match no image format: send a JPEG, PNG, GIF, WebP, BMP, or TIFF file", ErrDecoder)
 	}
 
-	frames, loops, err := decodeFrames(format, data, m.config.DecodeAnimation)
+	frames, pending, loops, err := decodeFrames(format, data, m.config.DecodeAnimation)
 	if err != nil {
 		return nil, err
 	}
 
 	img := m.newImage(frames)
+	img.pending = pending
 	img.loops = loops
 	img.origin.Format = format
 	img.exif = exif.Read(data)
@@ -152,7 +153,7 @@ func (m *Manager) Canvas(width, height int) *Image {
 }
 
 func (m *Manager) newImage(frames []Frame) *Image {
-	return &Image{frames: frames, background: m.background(), exif: map[string]any{}}
+	return &Image{rendered: frames, background: m.background(), exif: map[string]any{}}
 }
 
 // maxPixels caps the pixels an image may hold across its frames, so a small
@@ -169,25 +170,32 @@ var decodeConfigs = map[Format]func(io.Reader) (stdimage.Config, error){
 	WEBP: webp.DecodeConfig,
 }
 
-func decodeFrames(format Format, data []byte, animation bool) ([]Frame, int, error) {
+// decodeFrames decodes data's frames, or, for most JPEG files, its
+// coefficients to render once the pixels are needed.
+func decodeFrames(format Format, data []byte, animation bool) ([]Frame, *pendingJPEG, int, error) {
 	decodeConfig, ok := decodeConfigs[format]
 	if !ok {
-		return nil, 0, fmt.Errorf("%w: decoding %s needs a C library: convert it to JPEG, PNG, or WebP first", ErrNotSupported, format)
+		return nil, nil, 0, fmt.Errorf("%w: decoding %s needs a C library: convert it to JPEG, PNG, or WebP first", ErrNotSupported, format)
 	}
 	cfg, err := decodeConfig(bytes.NewReader(data))
 	if err != nil {
-		return nil, 0, fmt.Errorf("%w: %s: %w", ErrDecoder, format, err)
+		return nil, nil, 0, fmt.Errorf("%w: %s: %w", ErrDecoder, format, err)
 	}
 	if err := checkSize(cfg.Width, cfg.Height, 1); err != nil {
-		return nil, 0, err
+		return nil, nil, 0, err
 	}
 
 	var decoded stdimage.Image
 	switch format {
 	case GIF:
-		return decodeGIF(data, animation)
+		frames, loops, err := decodeGIF(data, animation)
+		return frames, nil, loops, err
 	case JPEG:
-		decoded, err = jpeg.DecodeBytes(data)
+		var coefficients *jpeg.Coefficients
+		coefficients, decoded, err = jpeg.DecodeLazy(data)
+		if coefficients != nil {
+			return nil, &pendingJPEG{coefficients: coefficients}, 0, nil
+		}
 	case PNG:
 		decoded, err = png.Decode(bytes.NewReader(data))
 	case BMP:
@@ -198,10 +206,10 @@ func decodeFrames(format Format, data []byte, animation bool) ([]Frame, int, err
 		decoded, err = webp.Decode(bytes.NewReader(data))
 	}
 	if err != nil {
-		return nil, 0, fmt.Errorf("%w: %s: %w", ErrDecoder, format, err)
+		return nil, nil, 0, fmt.Errorf("%w: %s: %w", ErrDecoder, format, err)
 	}
 
-	return []Frame{{Image: raster.ToNRGBA(decoded)}}, 0, nil
+	return []Frame{{Image: raster.ToNRGBA(decoded)}}, nil, 0, nil
 }
 
 // decodeGIF draws each frame over what the previous frames left, as a
@@ -238,4 +246,37 @@ func checkSize(width, height, frames int) error {
 	}
 
 	return nil
+}
+
+// pendingJPEG is a decoded JPEG whose pixels aren't rendered yet, and the
+// Exif orientation to turn them by once they are.
+type pendingJPEG struct {
+	coefficients *jpeg.Coefficients
+	orientation  int
+}
+
+// size returns the image's size once rendered at 1/scale and oriented.
+func (p *pendingJPEG) size(scale int) stdimage.Point {
+	size := p.coefficients.Size(scale)
+	if p.orientation >= 5 && p.orientation <= 8 {
+		size.X, size.Y = size.Y, size.X
+	}
+
+	return size
+}
+
+// orient records an Exif orientation to apply after rendering. Orienting
+// happens once, while decoding, so it never combines two orientations.
+func (p *pendingJPEG) orient(orientation int) {
+	p.orientation = orientation
+}
+
+// render returns the pixels at 1/scale of the image's size, oriented.
+func (p *pendingJPEG) render(scale int) *stdimage.NRGBA {
+	frame := p.coefficients.Render(scale, stdimage.Rectangle{Max: p.coefficients.Size(scale)})
+	if p.orientation > 1 {
+		frame = raster.Orient(frame, p.orientation)
+	}
+
+	return frame
 }
