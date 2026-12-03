@@ -259,9 +259,9 @@ func encodeGIF(t testing.TB, animation *gif.GIF) []byte {
 
 func TestAnimationsFollowFrameDisposal(t *testing.T) {
 	palette := color.Palette{color.Transparent, red, green, blue}
-	frame := func(x, index int) *stdimage.Paletted {
+	frame := func(x int, index uint8) *stdimage.Paletted {
 		p := stdimage.NewPaletted(stdimage.Rect(x, 0, x+1, 1), palette)
-		p.Pix[0] = uint8(index)
+		p.Pix[0] = index
 
 		return p
 	}

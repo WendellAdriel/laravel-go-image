@@ -37,7 +37,7 @@ func tiff() []byte {
 func jpegWith(app1 []byte) []byte {
 	segment := append([]byte("Exif\x00\x00"), app1...)
 	data := []byte{0xff, 0xd8, 0xff, 0xe1}
-	data = binary.BigEndian.AppendUint16(data, uint16(len(segment)+2))
+	data = binary.BigEndian.AppendUint16(data, uint16(len(segment)+2)) // #nosec G115 -- test segments are tiny.
 
 	return append(append(data, segment...), 0xff, 0xd9)
 }
