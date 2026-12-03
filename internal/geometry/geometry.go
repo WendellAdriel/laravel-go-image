@@ -78,9 +78,15 @@ func Capped(size, limit image.Point) image.Point {
 }
 
 func proportionalWidth(size image.Point, height int) int {
-	return max(1, int(math.Round(float64(height)*float64(size.X)/float64(size.Y))))
+	return proportional(float64(height) * float64(size.X) / float64(size.Y))
 }
 
 func proportionalHeight(size image.Point, width int) int {
-	return max(1, int(math.Round(float64(width)*float64(size.Y)/float64(size.X))))
+	return proportional(float64(width) * float64(size.Y) / float64(size.X))
+}
+
+// proportional rounds a side to at least 1, capping it at math.MaxInt32 so
+// the conversion can't overflow; callers refuse sizes that large.
+func proportional(side float64) int {
+	return int(max(1, min(math.Round(side), math.MaxInt32)))
 }

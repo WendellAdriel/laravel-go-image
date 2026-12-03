@@ -63,7 +63,8 @@ func (img *Image) ScaleDown(width, height int) *Image {
 }
 
 // Cover crops the largest area with the aspect ratio of width and height
-// at position, and scales it to exactly width and height.
+// at position, and scales it to exactly width and height. An offset slides
+// the area, but never past the image's edges.
 func (img *Image) Cover(width, height int, position Position) *Image {
 	return img.cover(width, height, position, false)
 }
@@ -84,10 +85,15 @@ func (img *Image) cover(width, height int, position Position, down bool) *Image 
 
 	target := stdimage.Pt(width, height)
 	crop := geometry.Contained(target, img.Size())
-	area := stdimage.Rectangle{Min: originOf(position, img.Size(), crop)}
+	origin := originOf(position, img.Size(), crop)
+	limit := img.Size().Sub(crop)
+	area := stdimage.Rectangle{Min: stdimage.Pt(min(max(origin.X, 0), limit.X), min(max(origin.Y, 0), limit.Y))}
 	area.Max = area.Min.Add(crop)
 	if down {
 		target = geometry.Capped(target, crop)
+	}
+	if err := img.checkPixels(target); err != nil {
+		return img.fail(err)
 	}
 
 	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA {
@@ -117,6 +123,9 @@ func (img *Image) contain(width, height int, position Position, down bool) *Imag
 	}
 
 	canvas := stdimage.Pt(width, height)
+	if err := img.checkPixels(canvas); err != nil {
+		return img.fail(err)
+	}
 	inner := geometry.Contained(img.Size(), canvas)
 	if down {
 		inner = geometry.Capped(inner, img.Size())
@@ -133,8 +142,10 @@ func (img *Image) contain(width, height int, position Position, down bool) *Imag
 }
 
 // Crop cuts an area of width and height out of the image at position, such
-// as image.TopLeft.Offset(10, 20). Parts of the area outside the image get
-// the image's background color.
+// as image.TopLeft.Offset(10, 20). An offset moves away from the edges the
+// alignment names, so image.BottomRight.Offset(10, 10) ends 10 pixels left
+// of and above the bottom-right corner. Parts of the area outside the image
+// get the image's background color.
 func (img *Image) Crop(width, height int, position Position) *Image {
 	if img.err != nil {
 		return img
@@ -176,8 +187,10 @@ func (img *Image) ResizeCanvasRelative(width, height int, position Position) *Im
 }
 
 // Trim removes the borders that match the average color of the image's
-// corners. Tolerance is how far, in percent, a color may differ from the
-// corners' color and still be trimmed. Animations can't be trimmed.
+// corners. Tolerance is how far, from 0 to 100 percent of the largest RGBA
+// distance, a color may differ from the corners' color and still be
+// trimmed; 0 trims only near-identical colors, and 100 trims every color,
+// leaving a 1x1 transparent image. Animations can't be trimmed.
 func (img *Image) Trim(tolerance int) *Image {
 	if img.err != nil {
 		return img
@@ -202,6 +215,9 @@ func (img *Image) Trim(tolerance int) *Image {
 // crop cuts an area of size out of every frame at position, filling the
 // parts outside the image with the background color.
 func (img *Image) crop(size stdimage.Point, position Position) *Image {
+	if err := img.checkPixels(size); err != nil {
+		return img.fail(err)
+	}
 	origin := originOf(position, img.Size(), size)
 
 	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA {
@@ -213,6 +229,9 @@ func (img *Image) crop(size stdimage.Point, position Position) *Image {
 func (img *Image) scaleTo(size stdimage.Point) *Image {
 	if size == img.Size() {
 		return img
+	}
+	if err := img.checkPixels(size); err != nil {
+		return img.fail(err)
 	}
 
 	return img.eachFrame(func(frame *stdimage.NRGBA) *stdimage.NRGBA {
@@ -227,6 +246,16 @@ func (img *Image) eachFrame(modify func(frame *stdimage.NRGBA) *stdimage.NRGBA) 
 	}
 
 	return img
+}
+
+// checkPixels refuses a size whose frames together would hold more pixels
+// than decoding allows, so a modifier can't exhaust memory.
+func (img *Image) checkPixels(size stdimage.Point) error {
+	if size.X > maxPixels || size.Y > maxPixels || int64(size.X)*int64(size.Y)*int64(len(img.frames)) > maxPixels {
+		return fmt.Errorf("image: %dx%d with %d frame(s) is more than %d pixels: pass a smaller size", size.X, size.Y, len(img.frames), maxPixels)
+	}
+
+	return nil
 }
 
 func checkOptional(width, height int) error {
