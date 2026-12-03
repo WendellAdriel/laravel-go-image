@@ -5,6 +5,7 @@ import (
 	"fmt"
 	stdimage "image"
 	"image/color"
+	"reflect"
 
 	"golang.org/x/image/math/f64"
 
@@ -19,9 +20,10 @@ func Pt(x, y int) Point {
 	return stdimage.Pt(x, y)
 }
 
-// Shape is something [Image.Draw] draws: a [Rectangle], [Ellipse],
-// [Circle], [Line], [Polygon], or [Bezier]. Colors are written as
-// [ParseColor] reads them, and an empty color draws nothing.
+// Shape is something [Image.Draw] draws. The set is closed: [Rectangle],
+// [Ellipse], [Circle], [Line], [Polygon], and [Bezier], passed by value.
+// Colors are written as [ParseColor] reads them, and an empty background or
+// border color draws nothing.
 type Shape interface {
 	layers() ([]layer, error)
 }
@@ -66,15 +68,18 @@ type Circle struct {
 	Border     Border
 }
 
-// Line is a straight line between the centers of two pixels, Width pixels
-// wide, 1 when left at 0, in Color, black when left at "".
+// Line is a straight line through the centers of two pixels, Width pixels
+// wide, 1 when left at 0, in Color, black when left at "". Its ends are
+// square and cover both end pixels.
 type Line struct {
 	From, To Point
 	Color    string
 	Width    int
 }
 
-// Polygon is a closed shape through three or more points.
+// Polygon is a closed shape through three or more points. A polygon that
+// crosses itself is filled by the nonzero rule, so a pentagram's center is
+// filled.
 type Polygon struct {
 	Points     []Point
 	Background string
@@ -100,7 +105,7 @@ func (img *Image) Draw(shapes ...Shape) *Image {
 		return img
 	}
 	for _, shape := range shapes {
-		if shape == nil {
+		if v := reflect.ValueOf(shape); shape == nil || v.Kind() == reflect.Pointer && v.IsNil() {
 			return img.fail(errors.New("image: a shape is nil: pass a shape such as image.Rectangle{...}"))
 		}
 		layers, err := shape.layers()
@@ -108,7 +113,7 @@ func (img *Image) Draw(shapes ...Shape) *Image {
 			return img.fail(err)
 		}
 		for _, l := range layers {
-			img.paint(raster.Mask(img.Size(), l.pieces), l.color)
+			img.paint(raster.Mask(img.Bounds(), l.pieces), l.color)
 		}
 	}
 
@@ -218,7 +223,7 @@ func (l Line) layers() ([]layer, error) {
 	}
 
 	return shapeLayers("", nil, Border{Color: value, Width: l.Width}, func(width float64) []raster.Piece {
-		return raster.Stroke(centers([]Point{l.From, l.To}), width, false)
+		return []raster.Piece{raster.Stroke(centers([]Point{l.From, l.To}), width, false)}
 	})
 }
 
@@ -229,7 +234,7 @@ func (p Polygon) layers() ([]layer, error) {
 	points := centers(p.Points)
 
 	return shapeLayers(p.Background, []raster.Piece{{points}}, p.Border, func(width float64) []raster.Piece {
-		return raster.Stroke(points, width, true)
+		return []raster.Piece{raster.Stroke(points, width, true)}
 	})
 }
 
@@ -240,7 +245,7 @@ func (b Bezier) layers() ([]layer, error) {
 	curve := raster.Bezier(centers(b.Points), 64*(len(b.Points)-1))
 
 	return shapeLayers(b.Background, []raster.Piece{{curve}}, b.Border, func(width float64) []raster.Piece {
-		return raster.Stroke(curve, width, false)
+		return []raster.Piece{raster.Stroke(curve, width, false)}
 	})
 }
 

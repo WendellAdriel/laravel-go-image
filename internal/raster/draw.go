@@ -62,65 +62,127 @@ func Bezier(points []f64.Vec2, steps int) []f64.Vec2 {
 	return curve
 }
 
-// Stroke returns the pieces that draw a line of width through points,
-// rounding the joins between segments and leaving the ends square. A
-// closed stroke also joins the last point to the first.
-func Stroke(points []f64.Vec2, width float64, closed bool) []Piece {
+// Stroke returns the piece that draws a line of width through points,
+// rounding the joins between segments. Open strokes end square, half the
+// width past their end points; a closed stroke also joins the last point to
+// the first. The quads and joins share one winding, so they rasterize
+// together as their union.
+func Stroke(points []f64.Vec2, width float64, closed bool) Piece {
 	half := width / 2
-	segments := len(points) - 1
-	if closed {
-		segments = len(points)
+	ends := slices.Clone(points)
+	if !closed && !extendEnds(ends, half) {
+		p := points[0]
+
+		return Piece{Rect(p[0]-half, p[1]-half, p[0]+half, p[1]+half)}
 	}
 
-	var pieces []Piece
+	segments := len(ends) - 1
+	if closed {
+		segments = len(ends)
+	}
+	var piece Piece
 	for i := range segments {
-		a, b := points[i], points[(i+1)%len(points)]
+		a, b := ends[i], ends[(i+1)%len(ends)]
 		length := math.Hypot(b[0]-a[0], b[1]-a[1])
 		if length == 0 {
 			continue
 		}
 		nx, ny := -(b[1]-a[1])/length*half, (b[0]-a[0])/length*half
-		pieces = append(pieces, Piece{{{a[0] + nx, a[1] + ny}, {b[0] + nx, b[1] + ny}, {b[0] - nx, b[1] - ny}, {a[0] - nx, a[1] - ny}}})
+		piece = append(piece, Path{{a[0] - nx, a[1] - ny}, {b[0] - nx, b[1] - ny}, {b[0] + nx, b[1] + ny}, {a[0] + nx, a[1] + ny}})
 	}
-	for i, p := range points {
-		if closed || (i > 0 && i < len(points)-1) {
-			pieces = append(pieces, Piece{Ellipse(p[0], p[1], half, half)})
+	for i, p := range ends {
+		if closed || (i > 0 && i < len(ends)-1) {
+			piece = append(piece, Ellipse(p[0], p[1], half, half))
 		}
 	}
 
-	return pieces
+	return piece
 }
 
-// Mask rasterizes the pieces, anti-aliased, into a coverage mask of size.
-// Each piece is rasterized on its own, so overlapping pieces don't cancel.
-func Mask(size image.Point, pieces []Piece) *image.Alpha {
-	mask := image.NewAlpha(image.Rectangle{Max: size})
-	var z vector.Rasterizer
+// extendEnds moves the first and last points of an open stroke half past
+// themselves along the stroke, and reports false when the stroke has no
+// length to extend along.
+func extendEnds(points []f64.Vec2, half float64) bool {
+	direction := func(from, to f64.Vec2) (f64.Vec2, bool) {
+		length := math.Hypot(to[0]-from[0], to[1]-from[1])
+		if length == 0 {
+			return f64.Vec2{}, false
+		}
+
+		return f64.Vec2{(to[0] - from[0]) / length * half, (to[1] - from[1]) / length * half}, true
+	}
+
+	last := len(points) - 1
+	for i := 1; i <= last; i++ {
+		if d, ok := direction(points[i], points[0]); ok {
+			points[0] = f64.Vec2{points[0][0] + d[0], points[0][1] + d[1]}
+
+			break
+		}
+		if i == last {
+			return false
+		}
+	}
+	for i := last - 1; i >= 0; i-- {
+		if d, ok := direction(points[i], points[last]); ok {
+			points[last] = f64.Vec2{points[last][0] + d[0], points[last][1] + d[1]}
+
+			break
+		}
+	}
+
+	return true
+}
+
+// Mask rasterizes the pieces, anti-aliased, into a coverage mask covering
+// only the part of bounds they reach. Each piece is clipped to bounds
+// before rasterizing, so far-away coordinates cost nothing, and rasterized
+// on its own, so overlapping pieces don't cancel.
+func Mask(bounds image.Rectangle, pieces []Piece) *image.Alpha {
+	type part struct {
+		piece Piece
+		box   image.Rectangle
+	}
+	var parts []part
+	var union image.Rectangle
+	largest := image.Point{}
 	for _, piece := range pieces {
-		box := bounds(piece).Intersect(mask.Rect)
+		box := extent(piece).Intersect(bounds)
 		if box.Empty() {
 			continue
 		}
-		z.Reset(box.Dx(), box.Dy())
-		x, y := float64(box.Min.X), float64(box.Min.Y)
+		var clipped Piece
 		for _, path := range piece {
-			if len(path) < 3 {
-				continue
+			if path = clip(path, box); len(path) >= 3 {
+				clipped = append(clipped, path)
 			}
+		}
+		parts = append(parts, part{clipped, box})
+		union = union.Union(box)
+		largest = image.Pt(max(largest.X, box.Dx()), max(largest.Y, box.Dy()))
+	}
+
+	mask := image.NewAlpha(union)
+	var z vector.Rasterizer
+	z.Reset(largest.X, largest.Y)
+	for _, p := range parts {
+		z.Reset(p.box.Dx(), p.box.Dy())
+		x, y := float64(p.box.Min.X), float64(p.box.Min.Y)
+		for _, path := range p.piece {
 			z.MoveTo(float32(path[0][0]-x), float32(path[0][1]-y))
-			for _, p := range path[1:] {
-				z.LineTo(float32(p[0]-x), float32(p[1]-y))
+			for _, point := range path[1:] {
+				z.LineTo(float32(point[0]-x), float32(point[1]-y))
 			}
 			z.ClosePath()
 		}
-		z.Draw(mask, box, image.Opaque, image.Point{})
+		z.Draw(mask, p.box, image.Opaque, image.Point{})
 	}
 
 	return mask
 }
 
-// bounds returns the pixels the piece's points reach.
-func bounds(piece Piece) image.Rectangle {
+// extent returns the pixels the piece's points reach.
+func extent(piece Piece) image.Rectangle {
 	low, high := f64.Vec2{math.Inf(1), math.Inf(1)}, f64.Vec2{math.Inf(-1), math.Inf(-1)}
 	for _, path := range piece {
 		for _, p := range path {
@@ -128,12 +190,55 @@ func bounds(piece Piece) image.Rectangle {
 			high = f64.Vec2{max(high[0], p[0]), max(high[1], p[1])}
 		}
 	}
-	if low[0] > high[0] {
+	if !(low[0] <= high[0]) || !(low[1] <= high[1]) {
 		return image.Rectangle{}
 	}
 	clamp := func(v float64) int { return int(min(max(v, math.MinInt32), math.MaxInt32)) }
 
 	return image.Rect(clamp(math.Floor(low[0])), clamp(math.Floor(low[1])), clamp(math.Ceil(high[0])), clamp(math.Ceil(high[1])))
+}
+
+// clip cuts path to box, edge by edge (Sutherland–Hodgman), keeping its
+// winding so holes still cut.
+func clip(path Path, box image.Rectangle) Path {
+	edges := []struct {
+		axis  int
+		bound float64
+		below bool
+	}{
+		{0, float64(box.Min.X), false}, {0, float64(box.Max.X), true},
+		{1, float64(box.Min.Y), false}, {1, float64(box.Max.Y), true},
+	}
+	for _, edge := range edges {
+		inside := func(p f64.Vec2) bool {
+			if edge.below {
+				return p[edge.axis] <= edge.bound
+			}
+
+			return p[edge.axis] >= edge.bound
+		}
+		cross := func(a, b f64.Vec2) f64.Vec2 {
+			t := (edge.bound - a[edge.axis]) / (b[edge.axis] - a[edge.axis])
+
+			return f64.Vec2{a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t}
+		}
+
+		var kept Path
+		for i, current := range path {
+			previous := path[(i+len(path)-1)%len(path)]
+			switch {
+			case inside(current) && !inside(previous):
+				kept = append(kept, cross(previous, current), current)
+			case inside(current):
+				kept = append(kept, current)
+			case inside(previous):
+				kept = append(kept, cross(previous, current))
+			}
+		}
+		path = kept
+	}
+
+	return path
 }
 
 // Paint blends c over frame where mask covers it, in place. The mask has
