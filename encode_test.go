@@ -31,7 +31,7 @@ func open(t testing.TB, name string) *image.Image {
 func TestEncodeRoundTripsEveryEncodableFormat(t *testing.T) {
 	for _, format := range []image.Format{image.JPEG, image.PNG, image.GIF, image.WEBP, image.BMP, image.TIFF} {
 		t.Run(string(format), func(t *testing.T) {
-			encoded, err := open(t, "quadrants.png").Encode(format)
+			encoded, err := open(t, "quadrants.png").Encode(format, image.Quality(100))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -44,6 +44,9 @@ func TestEncodeRoundTripsEveryEncodableFormat(t *testing.T) {
 				t.Fatal(err)
 			}
 			assertQuadrants(t, decoded)
+			if format == image.WEBP && decoded.ColorAt(8, 8) != red {
+				t.Fatalf("WebP at quality 100 decoded %v, want the lossless %v", decoded.ColorAt(8, 8), red)
+			}
 			if decoded.Origin().Format != format {
 				t.Fatalf("decoded format = %s, want %s", decoded.Origin().Format, format)
 			}

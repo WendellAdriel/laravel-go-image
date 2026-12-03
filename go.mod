@@ -3,7 +3,7 @@ module github.com/WendellAdriel/laravel-go-image
 go 1.27.4
 
 require (
-	github.com/HugoSmits86/nativewebp v1.3.0
+	github.com/gen2brain/webp v0.6.4
 	go.laravel.com v0.1.1
 	golang.org/x/image v0.48.0
 )
@@ -11,6 +11,7 @@ require (
 require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
+	github.com/ebitengine/purego v0.10.1 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
 	github.com/gertd/go-pluralize v0.2.1 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect

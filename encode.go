@@ -13,7 +13,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/HugoSmits86/nativewebp"
+	"github.com/gen2brain/webp"
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/tiff"
 
@@ -36,8 +36,8 @@ type options struct {
 	quality int
 }
 
-// Quality sets the quality of lossy formats from 0 to 100. Only JPEG is
-// lossy; the other formats ignore it.
+// Quality sets the quality of lossy formats from 0 to 100. JPEG and WebP are
+// lossy, and WebP encodes losslessly at 100; the other formats ignore it.
 func Quality(quality int) Option {
 	return func(o *options) {
 		o.quality = quality
@@ -178,7 +178,7 @@ func (img *Image) encodeTo(buf *bytes.Buffer, format Format, o options) error {
 	case GIF:
 		err = gif.EncodeAll(buf, img.gif())
 	case WEBP:
-		err = nativewebp.Encode(buf, first, nil)
+		err = webp.Encode(buf, first, webp.Options{Quality: max(o.quality, 1), Lossless: o.quality == 100})
 	case BMP:
 		err = bmp.Encode(buf, raster.Flatten(first, color.NRGBA(img.background)))
 	case TIFF:
