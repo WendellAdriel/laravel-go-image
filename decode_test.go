@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"io/fs"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,6 +14,7 @@ import (
 
 	stdimage "image"
 	"image/color"
+	"image/gif"
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/routing"
@@ -240,5 +243,147 @@ func TestCanvasIsTransparent(t *testing.T) {
 
 	if err := image.New().Canvas(0, 10).Err(); err == nil {
 		t.Fatal("Canvas(0, 10) succeeded, want an error")
+	}
+}
+
+func encodeGIF(t testing.TB, animation *gif.GIF) []byte {
+	t.Helper()
+
+	var buf bytes.Buffer
+	if err := gif.EncodeAll(&buf, animation); err != nil {
+		t.Fatal(err)
+	}
+
+	return buf.Bytes()
+}
+
+func TestAnimationsFollowFrameDisposal(t *testing.T) {
+	palette := color.Palette{color.Transparent, red, green, blue}
+	frame := func(x, index int) *stdimage.Paletted {
+		p := stdimage.NewPaletted(stdimage.Rect(x, 0, x+1, 1), palette)
+		p.Pix[0] = uint8(index)
+
+		return p
+	}
+	full := stdimage.NewPaletted(stdimage.Rect(0, 0, 4, 1), palette)
+	for i := range full.Pix {
+		full.Pix[i] = 1
+	}
+
+	img, err := image.New().Decode(encodeGIF(t, &gif.GIF{
+		Image:    []*stdimage.Paletted{full, frame(0, 2), frame(3, 3)},
+		Delay:    []int{1, 1, 1},
+		Disposal: []byte{gif.DisposalBackground, gif.DisposalPrevious, gif.DisposalNone},
+		Config:   stdimage.Config{ColorModel: palette, Width: 4, Height: 1},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	frames := img.Frames()
+	checks := []struct {
+		frame, x int
+		want     image.Color
+	}{
+		{0, 1, red},
+		{1, 0, green},
+		{1, 1, image.Color{}},
+		{2, 0, image.Color{}},
+		{2, 3, blue},
+	}
+	for _, check := range checks {
+		if got := image.Color(frames[check.frame].Image.NRGBAAt(check.x, 0)); got != check.want {
+			t.Errorf("frame %d pixel %d = %v, want %v", check.frame, check.x, got, check.want)
+		}
+	}
+}
+
+func TestImagesTooLargeForMemoryAreRefused(t *testing.T) {
+	palette := color.Palette{color.Transparent, red}
+	bomb := encodeGIF(t, &gif.GIF{
+		Image:  []*stdimage.Paletted{stdimage.NewPaletted(stdimage.Rect(0, 0, 1, 1), palette)},
+		Delay:  []int{1},
+		Config: stdimage.Config{ColorModel: palette, Width: 9000, Height: 9000},
+	})
+
+	if _, err := image.New().Decode(bomb); !errors.Is(err, image.ErrDecoder) {
+		t.Fatalf("Decode(9000x9000 GIF) = %v, want ErrDecoder", err)
+	}
+}
+
+func TestTextSourcesAcceptTheirVariants(t *testing.T) {
+	png := fixture(t, "quadrants.png")
+	m := image.New()
+
+	unpadded, err := m.Base64(base64.RawStdEncoding.EncodeToString(png))
+	if err != nil {
+		t.Fatal(err)
+	}
+	escaped, err := m.DataURI("data:image/png," + url.PathEscape(string(png)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assertQuadrants(t, unpadded)
+	assertQuadrants(t, escaped)
+}
+
+func TestFormatOf(t *testing.T) {
+	names := map[string]image.Format{
+		"webp":           image.WEBP,
+		"JPG":            image.JPEG,
+		".jpeg":          image.JPEG,
+		"image/png":      image.PNG,
+		"image/jpg":      image.JPEG,
+		"image/x-ms-bmp": image.BMP,
+		"photos/cat.gif": image.GIF,
+		"scan.TIF":       image.TIFF,
+	}
+	for name, want := range names {
+		if got, err := image.FormatOf(name); err != nil || got != want {
+			t.Errorf("FormatOf(%q) = %q, %v; want %q", name, got, err, want)
+		}
+	}
+
+	if _, err := image.FormatOf("notes.txt"); !errors.Is(err, image.ErrNotSupported) {
+		t.Errorf("FormatOf(notes.txt) = %v, want ErrNotSupported", err)
+	}
+	if image.JPEG.MediaType() != "image/jpeg" || image.JPEG.Extension() != "jpg" {
+		t.Errorf("JPEG = %s, .%s; want image/jpeg, .jpg", image.JPEG.MediaType(), image.JPEG.Extension())
+	}
+}
+
+func TestUndecodableUploadsAreUnprocessable(t *testing.T) {
+	client := newApp(t, image.New(), withRoutes(func(route *routing.Router) {
+		route.Post("/upload", func(r *web.Request) *web.Response {
+			form, err := r.Bind[photoForm]()
+			if err != nil {
+				return web.Fail(err)
+			}
+			if _, err := image.From(r).Upload(form.Photo); err != nil {
+				return web.Fail(err)
+			}
+
+			return web.NoContent()
+		})
+	}))
+
+	client.Upload("/upload", nil, webtest.File{Field: "photo", Name: "photo.png", Content: []byte("not an image")}).
+		AssertStatus(http.StatusUnprocessableEntity)
+	client.Upload("/upload", nil, webtest.File{Field: "photo", Name: "photo.avif", Content: fixture(t, "quadrants.avif")}).
+		AssertStatus(http.StatusUnsupportedMediaType)
+}
+
+func TestTheBackgroundComesFromTheConfig(t *testing.T) {
+	img := image.New(func(cfg *image.Config) { cfg.BackgroundColor = "f00" }).Canvas(1, 1)
+	if img.Background() != red {
+		t.Fatalf("Background() = %v, want the configured red", img.Background())
+	}
+
+	if img.SetBackground("00f").Background() != blue {
+		t.Fatalf("Background() = %v after SetBackground, want blue", img.Background())
+	}
+	if img.SetBackground("nope").Err() == nil {
+		t.Fatal("SetBackground(nope) kept no error")
 	}
 }
