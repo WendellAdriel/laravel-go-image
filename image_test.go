@@ -28,6 +28,19 @@ func newApp(t testing.TB, pkg *image.Manager, with ...laraveltest.Option) *larav
 	}, with...)
 }
 
+// withRoutes adds bare routes to the test application.
+func withRoutes(add func(route *routing.Router)) laraveltest.Option {
+	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		previous := options.Routes.Bare
+		options.Routes.Bare = func(route *routing.Router, cfg *config.Config) {
+			if previous != nil {
+				previous(route, cfg)
+			}
+			add(route)
+		}
+	})
+}
+
 func TestTheManagerUsesTheDefaults(t *testing.T) {
 	client := newApp(t, image.New())
 
@@ -102,6 +115,12 @@ func TestParseColor(t *testing.T) {
 		if err != nil || got != want {
 			t.Errorf("ParseColor(%q) = %v, %v; want %v", input, got, err, want)
 		}
+		if again, err := image.ParseColor(want.Hex()); err != nil || again != want {
+			t.Errorf("ParseColor(%q.Hex() = %q) = %v, %v", input, want.Hex(), again, err)
+		}
+	}
+	if hex := (image.Color{R: 255, G: 136, A: 255}).Hex(); hex != "ff8800" {
+		t.Errorf("Hex() = %q, want ff8800 for an opaque color", hex)
 	}
 
 	invalid := []string{
