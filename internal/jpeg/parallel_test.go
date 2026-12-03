@@ -64,23 +64,50 @@ func TestStripesDecodeLikeOneScan(t *testing.T) {
 	}
 }
 
-// TestDecodeMatchesTheStandardLibrary decodes baseline and progressive
-// files with the parallel reconstruction and compares every pixel.
+// TestDecodeMatchesTheStandardLibrary decodes a baseline file with the
+// parallel reconstruction and, on one CPU, block by block as it reads, and
+// compares every pixel with the standard library.
 func TestDecodeMatchesTheStandardLibrary(t *testing.T) {
 	var buf bytes.Buffer
 	if err := stdjpeg.Encode(&buf, gradient(333, 250), &stdjpeg.Options{Quality: 80}); err != nil {
-		t.Fatal(err)
-	}
-	ours, err := Decode(bytes.NewReader(buf.Bytes()))
-	if err != nil {
 		t.Fatal(err)
 	}
 	theirs, err := stdjpeg.Decode(bytes.NewReader(buf.Bytes()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, b := ours.(*image.YCbCr), theirs.(*image.YCbCr)
-	if !bytes.Equal(a.Y, b.Y) || !bytes.Equal(a.Cb, b.Cb) || !bytes.Equal(a.Cr, b.Cr) {
-		t.Fatal("decoded planes differ from the standard library's")
+	b := theirs.(*image.YCbCr)
+
+	for _, procs := range []int{4, 1} {
+		previous := runtime.GOMAXPROCS(procs)
+		ours, err := Decode(bytes.NewReader(buf.Bytes()))
+		runtime.GOMAXPROCS(previous)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := ours.(*image.YCbCr)
+		if !bytes.Equal(a.Y, b.Y) || !bytes.Equal(a.Cb, b.Cb) || !bytes.Equal(a.Cr, b.Cr) {
+			t.Fatalf("decoded planes on %d CPUs differ from the standard library's", procs)
+		}
+	}
+}
+
+// TestZeroHeightRoundTrips encodes and decodes an image with no rows,
+// which the standard library accepts.
+func TestZeroHeightRoundTrips(t *testing.T) {
+	var buf bytes.Buffer
+	if err := Encode(&buf, image.NewNRGBA(image.Rect(0, 0, 10, 0)), nil); err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := Decode(bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference, err := stdjpeg.Decode(bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decoded.Bounds() != reference.Bounds() {
+		t.Fatalf("bounds = %v, want the standard library's %v", decoded.Bounds(), reference.Bounds())
 	}
 }
