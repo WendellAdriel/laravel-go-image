@@ -10,7 +10,7 @@ import (
 
 // Alignment names the point of an image that another image or area lines up
 // with, such as its top-left corner or its center. The zero Alignment is
-// Center.
+// Center, and values other than the named constants act as Center.
 type Alignment int
 
 // The alignments, from the image's center to its corners and edges.
@@ -75,7 +75,7 @@ func (a Alignment) Offset(x, y int) Position {
 
 // Position places an area inside another: an [Alignment] alone, such as
 // image.Center, or an alignment with an offset, such as
-// image.BottomRight.Offset(10, 10).
+// image.BottomRight.Offset(10, 10). A nil Position is Center.
 type Position interface {
 	// origin returns where an area of size inner starts inside outer.
 	origin(outer, inner stdimage.Point) stdimage.Point
