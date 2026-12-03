@@ -11,4 +11,5 @@ Here's an overview of the features in each release of the package.
 * Insert images, draw shapes, and write text with TrueType and OpenType fonts.
 * Keep, slice, and remove GIF animations.
 * Answer requests with `image.Response`, and save to files or storage disks.
+* Decode JPEGs at 1/2, 1/4, or 1/8 scale when resizing them down.
 * Run most operations faster than Intervention Image with GD. See [Performance](../reference/performance.md).

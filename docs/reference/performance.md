@@ -7,7 +7,7 @@
 
 ## Results
 
-Laravel Go Image runs 23 of the 27 benchmarked operations faster than Intervention Image 4.4.2 with the GD driver. It encodes GIFs 20 times faster, blurs 10 times faster, and reduces colors 15 times faster.
+Laravel Go Image runs 25 of the 27 benchmarked operations faster than Intervention Image 4.4.2 with the GD driver. It encodes GIFs 19 times faster, blurs 8 times faster, and reduces colors 15 times faster. Only JPEG and PNG decoding are slower.
 
 ![How many times faster Go is than PHP](../../art/speedup.svg)
 
@@ -17,45 +17,49 @@ These results come from a Linux machine with 2 CPUs, Go 1.27.4, PHP 8.4.28, and 
 
 | Operation | Go (ms) | PHP (ms) | Go is |
 | --- | ---: | ---: | --- |
-| decode JPEG | 41 | 19 | 2.2× slower |
-| decode PNG | 86 | 52 | 1.7× slower |
-| encode JPEG | 48 | 35 | 1.4× slower |
-| encode PNG | 299 | 849 | 2.8× faster |
-| encode WebP | 55 | 264 | 4.8× faster |
-| encode GIF | 32 | 637 | 19.8× faster |
-| thumbnail | 59 | 37 | 1.6× slower |
-| scale | 28 | 73 | 2.6× faster |
-| cover | 16 | 48 | 3.1× faster |
-| contain | 40 | 75 | 1.9× faster |
-| crop | 7.7 | 75 | 9.8× faster |
-| rotate 90° | 24 | 99 | 4.1× faster |
-| rotate 45° | 111 | 324 | 2.9× faster |
-| flip | 21 | 27 | 1.3× faster |
-| grayscale | 14 | 50 | 3.7× faster |
-| brightness | 6.2 | 48 | 7.8× faster |
-| contrast | 7.4 | 62 | 8.4× faster |
-| gamma | 5.4 | 162 | 30.0× faster |
-| colorize | 19 | 50 | 2.7× faster |
-| invert | 6.8 | 47 | 6.9× faster |
-| blur | 89 | 871 | 9.8× faster |
-| sharpen | 55 | 180 | 3.3× faster |
-| pixelate | 36 | 45 | 1.3× faster |
-| reduce colors | 29 | 431 | 15.0× faster |
-| insert | 3.5 | 26 | 7.4× faster |
-| draw shapes | 14 | 28 | 2.1× faster |
-| text | 2.6 | 26 | 10.0× faster |
+| decode JPEG | 37 | 17 | 2.2× slower |
+| decode PNG | 56 | 48 | 1.2× slower |
+| encode JPEG | 22 | 34 | 1.5× faster |
+| encode PNG | 270 | 830 | 3.1× faster |
+| encode WebP | 54 | 262 | 4.9× faster |
+| encode GIF | 33 | 612 | 18.6× faster |
+| thumbnail | 30 | 37 | 1.2× faster |
+| scale | 29 | 71 | 2.4× faster |
+| cover | 15 | 47 | 3.1× faster |
+| contain | 36 | 77 | 2.2× faster |
+| crop | 7.2 | 66 | 9.1× faster |
+| rotate 90° | 23 | 99 | 4.2× faster |
+| rotate 45° | 109 | 311 | 2.9× faster |
+| flip | 20 | 26 | 1.3× faster |
+| grayscale | 13 | 44 | 3.4× faster |
+| brightness | 5.8 | 51 | 8.7× faster |
+| contrast | 5.9 | 64 | 10.9× faster |
+| gamma | 5.8 | 161 | 27.9× faster |
+| colorize | 18 | 51 | 2.8× faster |
+| invert | 6.5 | 48 | 7.4× faster |
+| blur | 94 | 786 | 8.4× faster |
+| sharpen | 57 | 183 | 3.2× faster |
+| pixelate | 40 | 44 | 1.1× faster |
+| reduce colors | 29 | 415 | 14.5× faster |
+| insert | 3.2 | 26 | 8.2× faster |
+| draw shapes | 14 | 28 | 2.0× faster |
+| text | 2.6 | 28 | 10.9× faster |
 
 ## What the benchmark measures
 
-Both sides read the same inputs: a generated 1920x1080 test image with smooth gradients and noise, saved as JPEG and PNG, a 200x100 translucent logo, and the Go Regular font. Each operation runs once to warm up, then repeats for at least 5 runs and up to 50 runs or one second. The tables show the median time of each operation.
+Both sides read the same inputs: a generated 1920x1080 test image with smooth gradients and noise, saved as JPEG and PNG, a 200x100 translucent logo, and the Go Regular font. Each operation runs once to warm up, then repeats for at least 5 runs and up to 50 runs or one second, and the run reports its median. The benchmark runs each side three times, and the table and charts show the median of the three runs, so one noisy run doesn't skew them.
 
 Every operation except the decode and thumbnail ones starts from a copy of an already decoded photo, so it doesn't measure decoding. The PHP side copies the decoded image with `clone`, and the Go side with `Clone`.
 
-WebP encoding on both sides is lossy at quality 75. The Go numbers use the system libwebp. Without it, the package falls back to libwebp in WebAssembly, which took 265 ms, about as long as GD's 264 ms. See [WebP encoding](../getting-started/installation.md#webp-encoding).
+WebP encoding on both sides is lossy at quality 75. The Go numbers use the system libwebp. Without it, the package falls back to libwebp in WebAssembly, which took 241 ms, a little faster than GD's 262 ms. See [WebP encoding](../getting-started/installation.md#webp-encoding).
 
 ## Where PHP is faster
 
-GD decodes and encodes JPEG with libjpeg-turbo, which uses SIMD instructions. Go's JPEG code has no SIMD, so JPEG decoding takes about twice as long even though the package runs the inverse DCT on every CPU. Thumbnails start with a JPEG decode, so they are slower for the same reason. PNG decoding spends about three quarters of its time inflating zlib data, where C's zlib is faster than Go's `compress/flate`.
+GD decodes JPEG with libjpeg-turbo, which uses SIMD instructions. The package's JPEG decoder reads baseline scans with a fast bit reader and lookup tables, and renders the pixels on every CPU, but the entropy decoding of a scan can't be split across CPUs, and without SIMD it takes about half of the decode time. JPEG decoding still takes about twice as long as GD's.
+
+PNG decoding spends most of its time inflating zlib data. The package inflates with `github.com/klauspost/compress` on one goroutine while it filters rows on another, but a single zlib stream can't be split, and C's zlib inflates faster than Go, so PNG decoding takes about 1.2 times as long.
+
+Operations that decode a JPEG to make it smaller, such as the thumbnail, avoid most of that cost. The package decodes JPEGs lazily and renders them at 1/2, 1/4, or 1/8 scale when an operation such as `Cover` or `Scale` shrinks them enough, rendering only the area it keeps, so the thumbnail is faster than GD's.
 
 ## Running the benchmarks
 

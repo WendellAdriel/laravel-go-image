@@ -82,7 +82,7 @@ Access the full documentation [here](https://laravel-go-image.wendelladriel.com)
 
 ## Performance
 
-Laravel Go Image runs 23 of 27 benchmarked operations faster than Intervention Image with the GD driver, up to 30 times faster. See the [performance page](https://laravel-go-image.wendelladriel.com/reference/performance) for the details and how to run the benchmarks.
+Laravel Go Image runs 25 of 27 benchmarked operations faster than Intervention Image with the GD driver, up to 28 times faster. See the [performance page](https://laravel-go-image.wendelladriel.com/reference/performance) for the details and how to run the benchmarks.
 
 <img src="art/speedup.svg" alt="How many times faster Go is than PHP" width="720"/>
 
