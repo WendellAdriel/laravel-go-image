@@ -79,6 +79,20 @@ func TestDrawShapes(t *testing.T) {
 	assertModified(t, several, 64, 48, pixel{1, 1, white}, pixel{62, 46, blue})
 }
 
+func TestLinesCoverTheirEndPixels(t *testing.T) {
+	black := image.Color{A: 255}
+	assertModified(t, image.New().Canvas(16, 16).Fill("fff").Draw(image.Line{From: image.Pt(2, 5), To: image.Pt(12, 5)}), 16, 16,
+		pixel{2, 5, black}, pixel{12, 5, black}, pixel{1, 5, white}, pixel{13, 5, white})
+	assertModified(t, image.New().Canvas(16, 16).Fill("fff").Draw(image.Line{From: image.Pt(5, 5), To: image.Pt(5, 5)}), 16, 16,
+		pixel{5, 5, black}, pixel{6, 5, white})
+}
+
+func TestShapesFarOutsideTheImageStayCheap(t *testing.T) {
+	far := image.Polygon{Points: []image.Point{image.Pt(0, 0), image.Pt(2_000_000_000, 0), image.Pt(0, 2_000_000_000)}, Background: "00f"}
+	assertModified(t, open(t, "quadrants.png").Draw(far, image.Line{From: image.Pt(0, 47), To: image.Pt(63, 47), Width: 1 << 30, Color: "fff"}), 64, 48,
+		pixel{2, 2, white}, pixel{61, 45, white})
+}
+
 func TestDrawChangesEveryFrame(t *testing.T) {
 	img := open(t, "animation.gif").Draw(image.Rectangle{X: 0, Y: 0, Width: 10, Height: 5, Background: "fff"})
 	for i, frame := range img.Frames() {
@@ -104,6 +118,10 @@ func TestInvalidShapesFail(t *testing.T) {
 				t.Fatal("no error, want one")
 			}
 		})
+	}
+	var missing *image.Rectangle
+	if err := open(t, "quadrants.png").Draw(missing).Err(); err == nil {
+		t.Error("drawing a nil *Rectangle succeeded, want an error")
 	}
 	if err := open(t, "quadrants.png").DrawPixel(0, 0, "nope").Err(); err == nil {
 		t.Error("DrawPixel with a bad color succeeded, want an error")
@@ -189,6 +207,7 @@ func TestTextUsesAFontFile(t *testing.T) {
 		"not a font":   {File: "testdata/quadrants.png"},
 		"color":        {Color: "nope"},
 		"size":         {Size: -1},
+		"huge size":    {Size: 1e300},
 	}
 	for name, font := range invalid {
 		if err := blank().Text("x", 10, 10, font).Err(); err == nil {
