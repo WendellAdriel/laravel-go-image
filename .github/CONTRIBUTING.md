@@ -56,6 +56,8 @@ Run every check that CI runs:
 
 ```bash
 make check
+make test-race
+make coverage
 ```
 
 ## Documentation
