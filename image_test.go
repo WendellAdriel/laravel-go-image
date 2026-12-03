@@ -1,0 +1,112 @@
+package image_test
+
+import (
+	"strings"
+	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	image "github.com/WendellAdriel/laravel-go-image"
+)
+
+func newApp(t testing.TB, pkg *image.Manager, with ...laraveltest.Option) *laraveltest.Client {
+	t.Helper()
+
+	return laraveltest.New(t, laravel.Options{
+		Packages: []laravel.Package{pkg},
+		Routes: laravel.Routes{
+			Bare: func(route *routing.Router, _ *config.Config) {
+				route.Get("/config", func(r *web.Request) *web.Response {
+					return web.JSON(image.From(r).Config())
+				})
+			},
+		},
+	}, with...)
+}
+
+func TestTheManagerUsesTheDefaults(t *testing.T) {
+	client := newApp(t, image.New())
+
+	client.GetJSON("/config").AssertOK().AssertJSON(image.Config{
+		AutoOrientation: true,
+		DecodeAnimation: true,
+		BackgroundColor: "ffffff",
+	})
+}
+
+func TestTheManagerReadsTheEnvironmentAndThenTheConfigureFunctions(t *testing.T) {
+	pkg := image.New(func(cfg *image.Config) {
+		cfg.DecodeAnimation = true
+	})
+	client := newApp(t, pkg, laraveltest.Env(map[string]string{
+		"IMAGE_AUTO_ORIENTATION": "false",
+		"IMAGE_DECODE_ANIMATION": "false",
+		"IMAGE_BACKGROUND_COLOR": "#000",
+	}))
+
+	client.GetJSON("/config").AssertOK().AssertJSON(image.Config{
+		AutoOrientation: false,
+		DecodeAnimation: true,
+		BackgroundColor: "#000",
+	})
+}
+
+func TestAnInvalidBackgroundColorStopsTheApplication(t *testing.T) {
+	tests := map[string]laravel.Options{
+		"environment": {
+			Env:      config.NewEnv(map[string]string{"IMAGE_BACKGROUND_COLOR": "not-a-color"}),
+			Packages: []laravel.Package{image.New()},
+		},
+		"configure function": {
+			Env: config.NewEnv(nil),
+			Packages: []laravel.Package{image.New(func(cfg *image.Config) {
+				cfg.BackgroundColor = "rgb(300, 0, 0)"
+			})},
+		},
+	}
+
+	for name, options := range tests {
+		t.Run(name, func(t *testing.T) {
+			options.Config = laraveltest.Config()
+
+			_, err := laravel.New(options)
+			if err == nil || !strings.Contains(err.Error(), "IMAGE_BACKGROUND_COLOR") {
+				t.Fatalf("got %v, want an error naming IMAGE_BACKGROUND_COLOR", err)
+			}
+		})
+	}
+}
+
+func TestParseColor(t *testing.T) {
+	valid := map[string]image.Color{
+		"f00":                       {R: 255, A: 255},
+		"#F00":                      {R: 255, A: 255},
+		"#f008":                     {R: 255, A: 136},
+		"00ff0080":                  {G: 255, A: 128},
+		"#1a2b3c":                   {R: 0x1a, G: 0x2b, B: 0x3c, A: 255},
+		"rgb(10, 20, 30)":           {R: 10, G: 20, B: 30, A: 255},
+		"rgb(10 20 30)":             {R: 10, G: 20, B: 30, A: 255},
+		"rgba(10, 20, 30, 0.5)":     {R: 10, G: 20, B: 30, A: 128},
+		"rgb(10 20 30 / 25%)":       {R: 10, G: 20, B: 30, A: 64},
+		"hsl(120, 100%, 50%)":       {G: 255, A: 255},
+		"hsla(240deg 100% 25% / 0)": {B: 128},
+		"Tomato":                    {R: 0xff, G: 0x63, B: 0x47, A: 255},
+		"transparent":               {},
+	}
+	for input, want := range valid {
+		got, err := image.ParseColor(input)
+		if err != nil || got != want {
+			t.Errorf("ParseColor(%q) = %v, %v; want %v", input, got, err, want)
+		}
+	}
+
+	for _, input := range []string{"", "ff", "#ggg", "rgb(256, 0, 0)", "rgb(1, 2)", "hsl(10, 200%, 50%)", "notacolor"} {
+		if _, err := image.ParseColor(input); err == nil {
+			t.Errorf("ParseColor(%q) succeeded, want an error", input)
+		}
+	}
+}
