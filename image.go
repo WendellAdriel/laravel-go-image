@@ -11,7 +11,8 @@ import (
 // Image is an image with one frame, or several for an animation. Its
 // modifiers change it in place and return it so calls chain, and the first
 // error a modifier meets is kept and returned by [Image.Err]. An Image
-// implements the standard library's image.Image with its first frame.
+// implements the standard library's image.Image with its first frame. Get
+// images from a [Manager]; the zero Image has no pixels and isn't usable.
 type Image struct {
 	frames     []Frame
 	loops      int
