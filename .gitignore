@@ -1,3 +1,5 @@
 /coverage.out
 /.amp/portals/*
 /.amp/in/
+/demos/
+/.amp/services.yaml

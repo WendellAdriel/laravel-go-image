@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Installs the Go toolchain and quality tools pinned by go.mod and CI, PHP for the reference demo, and every module.
+# Installs the Go toolchain and quality tools pinned by go.mod and CI, and every module.
+# When the local, untracked demo apps exist under demos/, it also prepares them and installs PHP for the reference demo.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -123,10 +124,12 @@ step "Go $go_version" install_go
 step "golangci-lint $lint_version" install_golangci_lint
 step "govulncheck $GOVULNCHECK_VERSION" install_go_tool govulncheck golang.org/x/vuln/cmd/govulncheck "$GOVULNCHECK_VERSION"
 step "gohawk $GOHAWK_VERSION" install_go_tool gohawk github.com/kojah/gohawk "$GOHAWK_VERSION"
-step "PHP $PHP_VERSION" install_php
-step "Composer" install_composer
 step "Go modules" go mod download
 step "Warm build cache" go build ./...
 [[ -d demos/go ]] && step "Go demo" prepare_go_demo
-[[ -d demos/php ]] && step "PHP demo" prepare_php_demo
+if [[ -d demos/php ]]; then
+  step "PHP $PHP_VERSION" install_php
+  step "Composer" install_composer
+  step "PHP demo" prepare_php_demo
+fi
 exit 0
