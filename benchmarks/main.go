@@ -219,6 +219,8 @@ func run(dir string) error {
 	if in.photo, err = in.manager.Decode(in.jpeg); err != nil {
 		return err
 	}
+	// Render the photo's pixels now, so no operation measures decoding it.
+	_ = in.photo.Frames()
 	if in.logo, err = in.manager.Open(filepath.Join(dir, "logo.png")); err != nil {
 		return err
 	}
