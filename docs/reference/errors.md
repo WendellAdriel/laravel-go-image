@@ -17,7 +17,7 @@ if err != nil {
 }
 ```
 
-Error messages follow Laravel for Go's style. They say what happened and how to fix it:
+Error messages follow Laravel Go's style. They say what happened and how to fix it:
 
 ```text
 image: the blur level 500 is outside 0 to 100: pass a value in that range

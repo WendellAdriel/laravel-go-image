@@ -8,7 +8,7 @@
 
 ## Requirements
 
-Laravel Go Image requires Go 1.27.4 or higher and Laravel for Go 0.1.1 or higher. It needs no C compiler. The system's libwebp is optional and makes [WebP encoding](#webp-encoding) faster.
+Laravel Go Image requires Go 1.27.4 or higher and Laravel Go 0.1.1 or higher. It needs no C compiler. The system's libwebp is optional and makes [WebP encoding](#webp-encoding) faster.
 
 ## Installing the package
 

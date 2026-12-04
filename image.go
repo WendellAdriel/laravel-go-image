@@ -1,5 +1,5 @@
-// Package image reads, modifies, encodes, and serves images in Laravel for Go
-// applications. It brings Intervention Image to Laravel for Go in pure Go.
+// Package image reads, modifies, encodes, and serves images in Laravel Go
+// applications. It brings Intervention Image to Laravel Go in pure Go.
 package image
 
 import (

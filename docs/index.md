@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: Laravel Go Image
-  text: Intervention Image for Laravel for Go
-  tagline: Read, resize, edit, and serve images from your Laravel for Go application in pure Go, without cgo.
+  text: Intervention Image for Laravel Go
+  tagline: Read, resize, edit, and serve images from your Laravel Go application in pure Go, without cgo.
   image:
     src: /logo.svg
     alt: Laravel Go Image
@@ -22,7 +22,7 @@ hero:
 features:
   - title: Chainable modifiers
     details: Resize, cover, crop, rotate, blur, sharpen, and more. Each modifier changes the image and returns it, and Err returns the first error.
-  - title: Built for Laravel for Go
+  - title: Built for Laravel Go
     details: Install the package in your application options, read uploads and storage disks, and answer with image.Response.
   - title: Every common format
     details: Decode JPEG, PNG, GIF, WebP, BMP, and TIFF. Encode all of them, with lossy or lossless WebP.

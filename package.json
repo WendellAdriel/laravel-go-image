@@ -2,7 +2,7 @@
   "name": "laravel-go-image-docs",
   "private": true,
   "type": "module",
-  "description": "Intervention Image for Laravel for Go",
+  "description": "Intervention Image for Laravel Go",
   "scripts": {
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",

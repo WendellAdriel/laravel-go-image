@@ -20,8 +20,8 @@ body:
   - type: input
     id: laravel-version
     attributes:
-      label: Laravel for Go Version
-      description: Provide the Laravel for Go version that you are using.
+      label: Laravel Go Version
+      description: Provide the Laravel Go version that you are using.
       placeholder: 0.1.1
     validations:
       required: true

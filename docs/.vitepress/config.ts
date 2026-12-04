@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress'
 
 const configuredBase = process.env.VITEPRESS_BASE ?? '/'
 const base = configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`
-const description = 'Intervention Image for Laravel for Go'
+const description = 'Intervention Image for Laravel Go'
 
 export default defineConfig({
   title: 'Laravel Go Image',
