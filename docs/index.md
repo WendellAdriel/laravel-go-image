@@ -6,7 +6,7 @@ hero:
   text: Intervention Image for Laravel Go
   tagline: Read, resize, edit, and serve images from your Laravel Go application in pure Go, without cgo.
   image:
-    src: /logo.svg
+    src: /hero.webp
     alt: Laravel Go Image
   actions:
     - theme: brand

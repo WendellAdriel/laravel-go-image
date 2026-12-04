@@ -1,5 +1,5 @@
 <div align="center">
-    <img src="https://github.com/WendellAdriel/laravel-go-image/raw/main/docs/public/logo.svg" alt="Laravel Go Image" height="160"/>
+    <img src="https://github.com/WendellAdriel/laravel-go-image/raw/main/docs/public/icon.png" alt="Laravel Go Image" height="160"/>
     <p>
         <h1>Laravel Go Image</h1>
         Intervention Image for Laravel Go

@@ -2,6 +2,7 @@ import { defineConfig } from 'vitepress'
 
 const configuredBase = process.env.VITEPRESS_BASE ?? '/'
 const base = configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`
+const siteUrl = 'https://laravel-go-image.wendelladriel.com'
 const description = 'Intervention Image for Laravel Go'
 
 export default defineConfig({
@@ -10,7 +11,9 @@ export default defineConfig({
   base,
   cleanUrls: true,
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo.svg` }],
+    ['link', { rel: 'icon', href: `${base}favicon.ico`, sizes: '48x48' }],
+    ['link', { rel: 'icon', type: 'image/png', href: `${base}favicon-32x32.png`, sizes: '32x32' }],
+    ['link', { rel: 'apple-touch-icon', href: `${base}apple-touch-icon.png` }],
     ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
     ['link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap' }],
@@ -18,7 +21,13 @@ export default defineConfig({
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'Laravel Go Image' }],
     ['meta', { property: 'og:description', content: description }],
-    ['meta', { name: 'twitter:card', content: 'summary' }],
+    ['meta', { property: 'og:url', content: siteUrl }],
+    ['meta', { property: 'og:image', content: `${siteUrl}/og.jpg` }],
+    ['meta', { property: 'og:image:width', content: '1200' }],
+    ['meta', { property: 'og:image:height', content: '630' }],
+    ['meta', { property: 'og:image:alt', content: 'Laravel Go Image' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+    ['meta', { name: 'twitter:image', content: `${siteUrl}/og.jpg` }],
     ['meta', { name: 'twitter:title', content: 'Laravel Go Image' }],
     ['meta', { name: 'twitter:description', content: description }],
   ],
@@ -29,7 +38,7 @@ export default defineConfig({
     },
   },
   themeConfig: {
-    logo: '/logo.svg',
+    logo: '/icon.png',
     nav: [
       { text: 'Guide', link: '/getting-started/installation' },
       { text: 'Performance', link: '/reference/performance' },
