@@ -29,7 +29,7 @@ features:
   - title: Animations, text, and shapes
     details: Keep GIF animations, write text with any TrueType font, insert watermarks, and draw rectangles, ellipses, lines, polygons, and curves.
   - title: Faster than PHP
-    details: Measured against Intervention Image with GD, it runs 23 of 27 operations faster, up to 30 times faster.
+    details: Measured against Intervention Image with GD, it runs 25 of 27 operations faster, up to 28 times faster.
   - title: Familiar settings
     details: The options of intervention/image-laravel's config file, read from IMAGE_ environment variables, with typed Go overrides.
 ---
