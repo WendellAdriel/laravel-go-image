@@ -11,8 +11,12 @@
   --lgi-amber: #d97706;
   --lgi-amber-soft: rgba(245, 158, 11, 0.14);
 
-  --vp-c-bg-alt: #f4f7fa;
-  --vp-c-bg-soft: #eef3f7;
+  --vp-c-bg: #f6f8fa;
+  --vp-c-bg-alt: #edf1f5;
+  --vp-c-bg-soft: #e6ecf1;
+  --vp-c-divider: #dbe3ea;
+
+  --lgi-film: #0d1117;
 
   --vp-home-hero-name-color: transparent;
   --vp-home-hero-name-background: linear-gradient(120deg, #00add8 10%, #0369a1 55%, #f59e0b 100%);
@@ -63,6 +67,12 @@ body,
   margin-top: 48px;
 }
 
+/* The h2 has no top padding here, so the anchor moves up with it. */
+.vp-doc h2 .header-anchor {
+  top: 0;
+  margin-left: -1.05em;
+}
+
 .vp-doc h2::after {
   content: '';
   display: block;
@@ -100,15 +110,227 @@ body,
   letter-spacing: 0.08em;
 }
 
-.VPFeature {
-  border-top: 3px solid var(--vp-c-brand-3);
+/* Feature cards are prints on the sheet, with crop marks in each corner. */
+.VPHome .VPFeatures .VPFeature {
+  position: relative;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+  background:
+    linear-gradient(var(--lgi-mark), var(--lgi-mark)) top 10px left 10px / 14px 2px no-repeat,
+    linear-gradient(var(--lgi-mark), var(--lgi-mark)) top 10px left 10px / 2px 14px no-repeat,
+    linear-gradient(var(--lgi-mark), var(--lgi-mark)) bottom 10px right 10px / 14px 2px no-repeat,
+    linear-gradient(var(--lgi-mark), var(--lgi-mark)) bottom 10px right 10px / 2px 14px no-repeat,
+    var(--vp-c-bg-alt);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  --lgi-mark: var(--vp-c-brand-3);
 }
 
-.VPFeature:nth-child(even) {
-  border-top-color: var(--lgi-amber);
+.VPHome .VPFeatures .item:nth-child(even) .VPFeature {
+  --lgi-mark: var(--lgi-amber);
+}
+
+.VPHome .VPFeatures .VPFeature:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 36px -24px rgba(3, 105, 161, 0.5);
+}
+
+.VPFeature .box {
+  padding: 28px 28px 30px;
+}
+
+.VPFeature .title {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.VPHero .name {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.VPHero .name,
+.VPHero .text {
+  text-wrap: balance;
 }
 
 .VPButton.brand {
   background-image: linear-gradient(120deg, #00add8, #0369a1);
   border: none;
+}
+
+/* The contact sheet under the hero: one upload, developed frame by frame. */
+.dr-sheet {
+  max-width: 1152px;
+  margin: 8px auto 0;
+  padding: 0 24px 44px;
+}
+
+.dr-sheet-label {
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--lgi-amber);
+  margin-bottom: 14px;
+}
+
+/* A strip of film: sprocket holes along both edges, frames in between. */
+.dr-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  padding: 30px 18px;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 50% 50%, #2b3440 0 3px, transparent 3.5px) top 9px left 0 / 22px 12px repeat-x,
+    radial-gradient(circle at 50% 50%, #2b3440 0 3px, transparent 3.5px) bottom 9px left 0 / 22px 12px repeat-x,
+    var(--lgi-film);
+  box-shadow: 0 24px 44px -30px rgba(13, 17, 23, 0.8);
+}
+
+.dr-frame {
+  margin: 0;
+  min-width: 0;
+}
+
+.dr-shot {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #111;
+}
+
+.dr-scene {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 100%, rgba(255, 214, 140, 0.55), transparent 60%),
+    linear-gradient(180deg, #2c6e9e 0%, #6fb3d9 45%, #f3c98b 75%, #f59e0b 100%);
+}
+
+.dr-sun {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: 22%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3c4, #fbbf24 70%);
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.7);
+}
+
+.dr-ridge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22%;
+}
+
+.dr-ridge.is-back {
+  height: 46%;
+  background: #3b5a78;
+  clip-path: polygon(0 70%, 14% 30%, 28% 58%, 44% 12%, 60% 50%, 76% 22%, 90% 48%, 100% 34%, 100% 100%, 0 100%);
+}
+
+.dr-ridge.is-front {
+  height: 34%;
+  background: #1d3550;
+  clip-path: polygon(0 60%, 18% 20%, 34% 64%, 52% 30%, 70% 70%, 86% 26%, 100% 56%, 100% 100%, 0 100%);
+}
+
+.dr-lake {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22%;
+  background: linear-gradient(180deg, #6fb3d9, #2c6e9e);
+}
+
+/* 2A: everything outside the center square is dimmed and marked as cropped. */
+.dr-frame.is-cover .dr-shot::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12.5%;
+  right: 12.5%;
+  outline: 2px dashed #38d0f5;
+  outline-offset: -2px;
+  box-shadow: 0 0 0 999px rgba(13, 17, 23, 0.62);
+}
+
+/* 3A and 4A: the cropped square, then the gray result. */
+.dr-frame.is-gray .dr-scene,
+.dr-frame.is-output .dr-scene {
+  clip-path: inset(0 12.5%);
+  filter: grayscale(1) contrast(1.05);
+}
+
+.dr-frame.is-gray .dr-shot,
+.dr-frame.is-output .dr-shot {
+  background: #0d1117;
+}
+
+.dr-frame.is-output .dr-shot::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12.5%;
+  right: 12.5%;
+  border: 2px solid #fbbf24;
+}
+
+.dr-badge {
+  position: absolute;
+  right: calc(12.5% + 6px);
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: #0d1117;
+  background: #fbbf24;
+}
+
+.dr-frame figcaption {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+}
+
+.dr-frame-id {
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.dr-frame code {
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e6edf3;
+  overflow-wrap: anywhere;
+}
+
+.dr-frame small {
+  font-size: 12px;
+  color: #8b98a8;
+}
+
+@media (max-width: 768px) {
+  .dr-strip {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* On the dark page the film needs a deeper black and an edge to stand apart. */
+.dark .dr-strip {
+  --lgi-film: #030507;
+  outline: 1px solid var(--vp-c-divider);
 }
