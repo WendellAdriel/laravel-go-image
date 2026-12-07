@@ -8,6 +8,7 @@
 
 <p align="center">
     <a href="https://pkg.go.dev/github.com/WendellAdriel/laravel-go-image"><img src="https://img.shields.io/badge/go.dev-reference-00ADD8?logo=go&logoColor=white&style=flat-square" alt="Go Reference"></a>
+    <a href="https://github.com/WendellAdriel/laravel-go-image/tags"><img src="https://img.shields.io/github/v/tag/WendellAdriel/laravel-go-image?label=version&style=flat-square" alt="Version"></a>
     <a href="https://github.com/WendellAdriel/laravel-go-image/blob/main/go.mod"><img src="https://img.shields.io/github/go-mod/go-version/WendellAdriel/laravel-go-image?style=flat-square" alt="Go version"></a>
     <a href="https://github.com/WendellAdriel/laravel-go-image/actions"><img alt="GitHub Workflow Status (main)" src="https://img.shields.io/github/actions/workflow/status/WendellAdriel/laravel-go-image/checks.yml?branch=main&label=Checks&style=flat-square"></a>
     <a href="https://laravel-go-image.wendelladriel.com"><img src="https://img.shields.io/badge/docs-website-blue?logo=readthedocs&style=flat-square" alt="Documentation"></a>
