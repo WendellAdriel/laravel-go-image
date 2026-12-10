@@ -1,6 +1,6 @@
 # CONTRIBUTING
 
-Contributions to Laravel Go Image are welcome, and are accepted via pull requests.
+Contributions to Image for Laravel Go are welcome, and are accepted via pull requests.
 Please review these guidelines before submitting any pull requests.
 
 For major changes, please open an issue first describing what you want to add/change.

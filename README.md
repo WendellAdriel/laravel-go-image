@@ -1,7 +1,7 @@
 <div align="center">
-    <img src="https://github.com/WendellAdriel/laravel-go-image/raw/main/docs/public/icon.png" alt="Laravel Go Image" height="160"/>
+    <img src="https://github.com/WendellAdriel/laravel-go-image/raw/main/docs/public/icon.png" alt="Image for Laravel Go" height="160"/>
     <p>
-        <h1>Laravel Go Image</h1>
+        <h1>Image for Laravel Go</h1>
         Intervention Image for Laravel Go
     </p>
 </div>
@@ -83,7 +83,7 @@ Access the full documentation [here](https://laravel-go-image.wendelladriel.com)
 
 ## Performance
 
-Laravel Go Image runs 25 of 27 benchmarked operations faster than Intervention Image with the GD driver, up to 28 times faster. See the [performance page](https://laravel-go-image.wendelladriel.com/reference/performance) for the details and how to run the benchmarks.
+Image for Laravel Go runs 25 of 27 benchmarked operations faster than Intervention Image with the GD driver, up to 28 times faster. See the [performance page](https://laravel-go-image.wendelladriel.com/reference/performance) for the details and how to run the benchmarks.
 
 <img src="art/speedup.svg" alt="How many times faster Go is than PHP" width="720"/>
 
@@ -93,7 +93,7 @@ Please see the [changelog](https://laravel-go-image.wendelladriel.com/getting-st
 
 ## Contributing
 
-Thank you for considering contributing to Laravel Go Image! You can read the contribution guide [here](.github/CONTRIBUTING.md).
+Thank you for considering contributing to Image for Laravel Go! You can read the contribution guide [here](.github/CONTRIBUTING.md).
 
 ## Security Vulnerabilities
 
@@ -107,4 +107,4 @@ Please review [our security policy](.github/SECURITY.md) on how to report securi
 
 ## License
 
-Laravel Go Image is open-sourced software licensed under the [MIT license](LICENSE.md).
+Image for Laravel Go is open-sourced software licensed under the [MIT license](LICENSE.md).

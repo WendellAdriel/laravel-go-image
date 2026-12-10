@@ -4,7 +4,7 @@ Here's an overview of the features in each release of the package.
 
 ## 0.1.0
 
-* Initial release of Laravel Go Image.
+* Initial release of Image for Laravel Go.
 * Read images from files, bytes, readers, Base64, data URIs, uploads, storage disks, and standard library images.
 * Decode JPEG, PNG, GIF, WebP, BMP, and TIFF, and encode them all, with lossy or lossless WebP.
 * Resize, scale, cover, contain, crop, trim, rotate, flip, and orient images.
