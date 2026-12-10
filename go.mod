@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/gen2brain/webp v0.6.4
 	github.com/klauspost/compress v1.20.5
-	go.laravel.com v0.1.1
+	go.laravel.com v0.2.0
 	golang.org/x/image v0.48.0
 )
 
