@@ -101,7 +101,7 @@ img.DrawPixel(10, 10, "#ff2d20")
 `Text` writes text on every frame. The `image.Font` struct describes how it looks, and its zero value writes 12 pixel black text in Go Regular, centered on the point:
 
 ```go
-img.Text("Laravel Go Image", img.Width()/2, img.Height()/2, image.Font{
+img.Text("Image for Laravel Go", img.Width()/2, img.Height()/2, image.Font{
 	Size:  64,
 	Color: "fff",
 })

@@ -114,7 +114,7 @@ func timings(names []string, goTimes, phpTimes map[string]float64) string {
 		bar(&bars, y+17, 11, phpTimes[name]/most, phpColor, milliseconds(phpTimes[name]))
 	}
 
-	legend := fmt.Sprintf(`<rect x="%d" y="58" width="12" height="12" rx="2" fill="%s"/><text x="%d" y="68">Laravel Go Image</text>`+
+	legend := fmt.Sprintf(`<rect x="%d" y="58" width="12" height="12" rx="2" fill="%s"/><text x="%d" y="68">Image for Laravel Go</text>`+
 		`<rect x="%d" y="58" width="12" height="12" rx="2" fill="%s"/><text x="%d" y="68">Intervention Image (PHP, GD)</text>`,
 		labelWidth, goColor, labelWidth+18, labelWidth+160, phpColor, labelWidth+178)
 

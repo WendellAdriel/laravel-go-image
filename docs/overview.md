@@ -7,7 +7,7 @@
 
 ## Introduction
 
-Laravel Go Image brings [Intervention Image](https://image.intervention.io) and its Laravel integration, [intervention/image-laravel](https://github.com/Intervention/image-laravel), to [Laravel Go](https://github.com/laravel/go-framework). It reads images from files, uploads, storage disks, and raw bytes, changes them with chainable modifiers, and encodes them into files or HTTP responses.
+Image for Laravel Go brings [Intervention Image](https://image.intervention.io) and its Laravel integration, [intervention/image-laravel](https://github.com/Intervention/image-laravel), to [Laravel Go](https://github.com/laravel/go-framework). It reads images from files, uploads, storage disks, and raw bytes, changes them with chainable modifiers, and encodes them into files or HTTP responses.
 
 The package is written in Go and needs no cgo. It follows Go and Laravel Go conventions instead of copying the PHP API word for word. Methods take explicit arguments, errors are values, and an `*image.Image` works anywhere the standard library expects an `image.Image`.
 
@@ -59,7 +59,7 @@ Images can be resized, cropped, rotated, flipped, trimmed, filtered, and combine
 
 ## Documentation
 
-If you are adding Laravel Go Image to an application for the first time, read the docs in this order:
+If you are adding Image for Laravel Go to an application for the first time, read the docs in this order:
 
 - [Installation](getting-started/installation.md)
 - [Configuration](getting-started/configuration.md)

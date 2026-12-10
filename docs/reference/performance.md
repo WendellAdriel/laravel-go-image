@@ -7,7 +7,7 @@
 
 ## Results
 
-Laravel Go Image runs 25 of the 27 benchmarked operations faster than Intervention Image 4.4.2 with the GD driver. It encodes GIFs 19 times faster, blurs 8 times faster, and reduces colors 15 times faster. Only JPEG and PNG decoding are slower.
+Image for Laravel Go runs 25 of the 27 benchmarked operations faster than Intervention Image 4.4.2 with the GD driver. It encodes GIFs 19 times faster, blurs 8 times faster, and reduces colors 15 times faster. Only JPEG and PNG decoding are slower.
 
 ![How many times faster Go is than PHP](../../art/speedup.svg)
 

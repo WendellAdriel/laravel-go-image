@@ -6,7 +6,7 @@ const siteUrl = 'https://laravel-go-image.wendelladriel.com'
 const description = 'Intervention Image for Laravel Go'
 
 export default defineConfig({
-  title: 'Laravel Go Image',
+  title: 'Image for Laravel Go',
   description,
   base,
   cleanUrls: true,
@@ -19,16 +19,16 @@ export default defineConfig({
     ['link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap' }],
     ['meta', { name: 'theme-color', content: '#00add8' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: 'Laravel Go Image' }],
+    ['meta', { property: 'og:title', content: 'Image for Laravel Go' }],
     ['meta', { property: 'og:description', content: description }],
     ['meta', { property: 'og:url', content: siteUrl }],
     ['meta', { property: 'og:image', content: `${siteUrl}/og.jpg` }],
     ['meta', { property: 'og:image:width', content: '1200' }],
     ['meta', { property: 'og:image:height', content: '630' }],
-    ['meta', { property: 'og:image:alt', content: 'Laravel Go Image' }],
+    ['meta', { property: 'og:image:alt', content: 'Image for Laravel Go' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['meta', { name: 'twitter:image', content: `${siteUrl}/og.jpg` }],
-    ['meta', { name: 'twitter:title', content: 'Laravel Go Image' }],
+    ['meta', { name: 'twitter:title', content: 'Image for Laravel Go' }],
     ['meta', { name: 'twitter:description', content: description }],
   ],
   markdown: {

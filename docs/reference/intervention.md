@@ -7,7 +7,7 @@
 
 ## Introduction
 
-Laravel Go Image covers what intervention/image-laravel and Intervention Image 4 do in a Laravel application. The method names stay close to the PHP ones, but the API follows Go conventions:
+Image for Laravel Go covers what intervention/image-laravel and Intervention Image 4 do in a Laravel application. The method names stay close to the PHP ones, but the API follows Go conventions:
 
 - Optional arguments become explicit ones. A width or height of `0` stands for PHP's `null`, and the zero `image.Alignment` is `image.Center`.
 - Modifiers return the image and keep the first error, instead of throwing exceptions. See [Errors](errors.md).
@@ -16,7 +16,7 @@ Laravel Go Image covers what intervention/image-laravel and Intervention Image 4
 
 ## Method names
 
-| Intervention Image (PHP) | Laravel Go Image |
+| Intervention Image (PHP) | Image for Laravel Go |
 | --- | --- |
 | `Image::decodePath($path)` | `image.From(r).Open(path)` |
 | `Image::decode($request->file('photo'))` | `image.From(r).Upload(form.Photo)` |
