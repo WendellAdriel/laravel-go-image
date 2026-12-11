@@ -9,6 +9,8 @@ updates:
       interval: "weekly"
     labels:
       - "dependencies"
+    cooldown:
+      default-days: 3
 
   - package-ecosystem: "gomod"
     directories:
@@ -18,6 +20,8 @@ updates:
       interval: "weekly"
     labels:
       - "dependencies"
+    cooldown:
+      default-days: 3
 
   - package-ecosystem: "npm"
     directory: "/"
@@ -25,3 +29,5 @@ updates:
       interval: "weekly"
     labels:
       - "dependencies"
+    cooldown:
+      default-days: 3
